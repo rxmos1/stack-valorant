@@ -730,6 +730,22 @@ tr.sel td{background:rgba(217,70,239,.12)}
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
 
+/* Correcciones de datos/navegación */
+.scope-tag{flex:none;margin-left:2px;padding:4px 9px;border:1px solid rgba(192,132,252,.34);border-radius:999px;background:rgba(124,58,237,.14);color:#d8b4fe;font:600 10.5px var(--mono);letter-spacing:.02em;text-transform:none;white-space:nowrap}
+.flt button.active{border-color:transparent;background:var(--brand);color:#fff;box-shadow:0 8px 22px rgba(217,70,239,.30)}
+.empty-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.empty-actions a{display:inline-flex;align-items:center;min-height:42px;padding:8px 16px;border:1px solid rgba(192,132,252,.42);border-radius:999px;background:rgba(124,58,237,.14);color:#fff;font-weight:700;text-decoration:none}
+.empty-actions a:hover{background:rgba(217,70,239,.24)}
+.res-d{color:#facc15;font-weight:600}.pip.d,.chip-r.d{background:#facc15}.pg.d{background:rgba(250,204,21,.12)!important;border-color:rgba(250,204,21,.5)!important}.pg.d b{color:#facc15}.fd.d{border-left-color:#facc15}.fd.d .fd-h b{color:#facc15}.spark .dot.d{fill:#facc15}
+.rk-cards .rk-s b.pos-t{color:var(--win)!important}.rk-cards .rk-s b.neg-t{color:var(--loss)!important}
+.rk-bar{border:1px solid rgba(166,181,205,.34);background:rgba(148,163,184,.24);box-shadow:inset 0 1px 3px rgba(0,0,0,.45)}
+.calc-error{margin:0 20px 14px;padding:10px 12px;border:1px solid rgba(251,113,133,.55);border-radius:12px;background:rgba(251,113,133,.12);color:#fecdd3;font-weight:600}
+input[aria-invalid="true"]{border-color:#fb7185!important;box-shadow:0 0 0 2px rgba(251,113,133,.22)!important}
+.more-matches{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px;color:var(--muted);font-size:12.5px}
+.more-matches button{min-height:40px;padding:7px 16px;border:1px solid rgba(240,171,252,.42);border-radius:999px;background:rgba(217,70,239,.12);color:#fff;font-weight:700;cursor:pointer}
+.more-matches button:hover{background:rgba(217,70,239,.24)}
+@media(max-width:760px){.scope-tag{font-size:9.5px;padding:3px 7px}.sec>h2{flex-wrap:wrap}}
+
 </style>
 </head>
 <body>
@@ -767,6 +783,12 @@ const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const mean=a=>a.length?sum(a,x=>x)/a.length:0;
 const fmt1=n=>(Math.round(n*10)/10).toString().replace(".",",");
 const fmt2=n=>n.toFixed(2).replace(".",",");
+const scoreParts=sc=>{const m=String(sc||"").match(/^(\d+)\D+(\d+)$/);return m?[+m[1],+m[2]]:null};
+const isDraw=x=>!!x.draw;
+const resultOf=x=>x.draw?"Empate":x.w?"Victoria":"Derrota";
+const resultCls=x=>x.draw?"d":x.w?"w":"l";
+const balance=(v,l,d=0)=>`${v}V-${l}D${d?`-${d}E`:""}`;
+const balanceShort=(v,l,d=0)=>`${v}-${l}${d?`-${d}`:""}`;
 
 function esRank(r){
   r=String(r||"").replace(/\s*\(.*\)\s*$/,"").trim();
@@ -798,15 +820,15 @@ let UNI=[], P=[], ALL=[], META={}, ERRS=[], sel=0, sortKey=null, sortDir=-1, met
 
 function stat(ps){
   const n=ps.length; if(!n) return null;
-  const v=ps.filter(x=>x.w).length, k=sum(ps,x=>x.k), d=sum(ps,x=>x.d);
+  const v=ps.filter(x=>x.w).length, e=ps.filter(isDraw).length, k=sum(ps,x=>x.k), d=sum(ps,x=>x.d);
   const rrs=ps.filter(x=>x.rr!=null).map(x=>x.rr);
-  return {n,v,l:n-v,wr:Math.round(100*v/n),kd:k/Math.max(d,1),acs:Math.round(mean(ps.map(x=>x.acs))),
+  return {n,v,d:e,l:n-v-e,wr:Math.round(100*v/n),kd:k/Math.max(d,1),acs:Math.round(mean(ps.map(x=>x.acs))),
     adr:Math.round(mean(ps.map(x=>x.adr))),hs:Math.round(mean(ps.map(x=>x.hs))),
     rr:rrs.length?sum(rrs,x=>x):null,rrN:rrs.length};
 }
 function prep(d){
-  const g=d.partidas.map(x=>({date:x.fecha,at:x.inicio||x.fecha,map:x.mapa,ag:x.agente,w:!!x.victoria,sc:x.marcador,
-    k:x.k,d:x.d,a:x.a,acs:x.acs,adr:x.adr,hs:x.hs,rr:x.rr==null?null:x.rr,grp:x.grupo,gn:x.grupo_n,con:x.con||[],sb:x.marcador_jugadores||null,fb:x.primeras_bajas==null?null:x.primeras_bajas,fd:x.primeras_muertes==null?null:x.primeras_muertes,mk:x.multikills==null?null:x.multikills,id:x.match_id,ases:x.ases||0,ci:x.clutch_intentos==null?null:x.clutch_intentos,cg:x.clutch_ganados||0,kar:x.kills_arma||null,ar:x.armas||null,cc:x.compra_cara==null?null:x.compra_cara,ccp:x.compra_cara_perdida||0,er:x.eco_rondas||0,eg:x.eco_ganadas||0,atq:x.ataque||null,def:x.defensa||null}));
+  const g=d.partidas.map(x=>{const sp=scoreParts(x.marcador),draw=!!sp&&sp[0]===sp[1];return {date:x.fecha,at:x.inicio||x.fecha,map:x.mapa,ag:x.agente,w:!!x.victoria&&!draw,draw,sc:x.marcador,
+    k:x.k,d:x.d,a:x.a,acs:x.acs,adr:x.adr,hs:x.hs,rr:x.rr==null?null:x.rr,grp:x.grupo,gn:x.grupo_n,con:x.con||[],sb:x.marcador_jugadores||null,fb:x.primeras_bajas==null?null:x.primeras_bajas,fd:x.primeras_muertes==null?null:x.primeras_muertes,mk:x.multikills==null?null:x.multikills,id:x.match_id,ases:x.ases||0,ci:x.clutch_intentos==null?null:x.clutch_intentos,cg:x.clutch_ganados||0,kar:x.kills_arma||null,ar:x.armas||null,cc:x.compra_cara==null?null:x.compra_cara,ccp:x.compra_cara_perdida||0,er:x.eco_rondas||0,eg:x.eco_ganadas||0,atq:x.ataque||null,def:x.defensa||null}});
   g.sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   const p={n:d.nombre,tag:d.tag,rank:esRank(d.rango),rr:d.rr,peak:esRank(d.pico),last:d.ultimo_cambio,g};
   const s=stat(g);
@@ -816,7 +838,7 @@ function prep(d){
   p.cc=g.some(x=>x.cc!=null)?sum(g,x=>x.cc||0):null; p.ccp=sum(g,x=>x.ccp); p.er=sum(g,x=>x.er); p.eg=sum(g,x=>x.eg);
   p.atw=sum(g,x=>x.atq?x.atq[0]:0); p.atn=sum(g,x=>x.atq?x.atq[1]:0); p.dfw=sum(g,x=>x.def?x.def[0]:0); p.dfn=sum(g,x=>x.def?x.def[1]:0);
   p.winRR=mean(g.filter(x=>x.w&&x.rr!=null).map(x=>x.rr));
-  p.lossRR=mean(g.filter(x=>!x.w&&x.rr!=null).map(x=>x.rr));
+  p.lossRR=mean(g.filter(x=>!x.w&&!x.draw&&x.rr!=null).map(x=>x.rr));
   let best=0,cur=0; g.slice().reverse().forEach(x=>{cur=x.w?cur+1:0;best=Math.max(best,cur)}); p.streak=best;
   return p;
 }
@@ -838,7 +860,7 @@ function secPodium(){
   const html=rows.map((p,i)=>{
     const w=Math.abs(p.net)/span*100, pos=p.net>=0, left=pos?z:z-w;
     return `<div class="pod-row">
-      <div class="pod-name"><span class="pos">${i+1}</span>${av(p,36)}${rb(p.rank,26)}<div><b>${esc(p.n)}</b><small>${esc(p.rank)} · ${p.s.v}V-${p.s.l}D</small></div></div>
+      <div class="pod-name"><span class="pos">${i+1}</span>${av(p,36)}${rb(p.rank,26)}<div><b>${esc(p.n)}</b><small>${esc(p.rank)} · ${balance(p.s.v,p.s.l,p.s.d)}</small></div></div>
       <div class="pod-track"><span class="bar ${pos?"pos":"neg"}" style="left:${left.toFixed(2)}%;width:${w.toFixed(2)}%"></span><span class="zero" style="left:calc(${z.toFixed(2)}% - 1px)"></span></div>
       <div class="pod-val ${pos?"pos-t":"neg-t"}">${sgn(p.net)}</div></div>`;
   }).join("");
@@ -860,7 +882,7 @@ function secAwards(){
     A.push({title,label,val:fmt(e.val),names:namesOf(e.items),sub:one&&sub?sub(p):"",roast:one&&roast?roast(p):""})};
   const pl=(title,label,f,dir,fmt,sub,roast)=>mk(title,label,ext(P,f,dir),fmt,sub,roast&&(p=>{const a=ag(p);return roast(p,a,ROLE[a])}));
   const ml=(title,label,f,dir,fmt,sub,roast)=>mk(title,label,ext(ALL,f,dir),fmt,sub,roast&&(x=>roast(x,x.ag,ROLE[x.ag])));
-  const wr=p=>`${p.s.v}V-${p.s.l}D · ${p.rank}`;
+  const wr=p=>`${balance(p.s.v,p.s.l,p.s.d)} · ${p.rank}`;
   pl("Carry sospechoso","Más RR",p=>p.net,1,v=>sgn(v)+" RR",wr,(p,a)=>`Todo ese RR con ${a}. O juega bien, o le ha tocado ganar con cuatro cargando.`);
   pl("Donante oficial de RR","Menos RR",p=>p.net,-1,v=>sgn(v)+" RR",wr,(p,a)=>`Regala RR a cada rival con ${a}. Los rivales se lo agradecen.`);
   pl("Mucho ruido, pocas rondas","Mayor ACS medio",p=>p.acs,1,v=>String(v),p=>`K/D ${fmt2(p.kd)} · ADR ${p.adr}`,(p,a)=>`Llena el marcador con ${a}; otra cosa es que sirva para algo.`);
@@ -891,7 +913,7 @@ function secAwards(){
     const L=P.map(p=>({p,s:byGroup(p.g)[gname]})).filter(o=>o.s&&o.s.n>=5);
     if(L.length<2) return;
     const e=ext(L,o=>o.s.wr,dir), one=e.items.length===1, o=e.items[0];
-    A.push({title,label,val:e.val+"%",names:namesOf(e.items.map(o=>o.p)),sub:one?`${o.s.v}V-${o.s.l}D en ${o.s.n} partidas`:"",roast:one?roast(o.p,ag(o.p)):""});
+    A.push({title,label,val:e.val+"%",names:namesOf(e.items.map(o=>o.p)),sub:one?`${balance(o.s.v,o.s.l,o.s.d)} en ${o.s.n} partidas`:"",roast:one?roast(o.p,ag(o.p)):""});
   };
   plS("Lobo solitario (de pega)","Mejor en solitario","Solo",1,(p,a)=>`Solo gana más, con ${a}. Será que así nadie le estorba.`);
   plS("No vale para jugar solo","Peor en solitario","Solo",-1,(p,a)=>`Apunta fatal en solitario con ${a}. Que busque grupo.`);
@@ -908,8 +930,8 @@ function secAwards(){
 }
 
 function groupTable(d,firstCol){
-  const rows=Object.entries(d).map(([g,s])=>`<tr><td>${esc(g)}</td><td class="num">${s.n}</td><td class="num">${s.v}-${s.l}</td><td class="num ${s.wr>=50?"cell-w":"cell-l"}">${s.wr}%</td><td class="num">${fmt2(s.kd)}</td><td class="num">${s.acs}</td><td class="num">${s.adr}</td><td class="num">${s.hs}</td><td class="num">${s.rr==null?"-":sgn(s.rr)}</td></tr>`).join("");
-  return `<div class="scroll"><table><thead><tr><th>${firstCol}</th><th class="num">Partidas</th><th class="num">V-D</th><th class="num">% vict.</th><th class="num">K/D</th><th class="num">ACS</th><th class="num">ADR</th><th class="num">HS%</th><th class="num">RR neto</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const rows=Object.entries(d).map(([g,s])=>`<tr><td>${esc(g)}</td><td class="num">${s.n}</td><td class="num">${balanceShort(s.v,s.l,s.d)}</td><td class="num ${s.wr>=50?"cell-w":"cell-l"}">${s.wr}%</td><td class="num">${fmt2(s.kd)}</td><td class="num">${s.acs}</td><td class="num">${s.adr}</td><td class="num">${s.hs}</td><td class="num">${s.rr==null?"-":sgn(s.rr)}</td></tr>`).join("");
+  return `<div class="scroll"><table><thead><tr><th>${firstCol}</th><th class="num">Partidas</th><th class="num">V-D-E</th><th class="num">% vict.</th><th class="num">K/D</th><th class="num">ACS</th><th class="num">ADR</th><th class="num">HS%</th><th class="num">RR neto</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 const BADROLE={d:a=>`Con ${a} se espera que abra sitio; lo único que abre es el marcador rival.`,c:a=>`No vale para disparar, pero para tirar humos con ${a} tampoco.`,s:a=>`${a} guarda el flanco, sí, para que no le vea nadie ni a él.`,i:a=>`Tira info con ${a} que nadie usa, y encima falla el flash.`};
 function roastText(p){
@@ -930,7 +952,7 @@ function grpIntro(gl){
     const b=L[0],w=L[L.length-1];
     return `<li><b>${esc(g)}</b>: mejor <b>${esc(b.p.n)}</b> (${b.s.wr}% en ${b.s.n} partidas) · peor <b>${esc(w.p.n)}</b> (${w.s.wr}% en ${w.s.n})</li>`;
   }).join("");
-  return `<div class="panel expl"><p><b>¿Qué es esto?</b> Cada partida se clasifica según cuántos jugadores iban juntos en la misma party y en el mismo equipo: <b>Solo</b> (1), <b>Dúo</b> (2), <b>Trío</b> (3), <b>Cuarteto</b> (4) y <b>Stack de 5</b>. Así se ve cuánto cambia el rendimiento según con cuántos se juega. En la tabla: <b>Partidas</b> = cuántas se jugaron así · <b>V-D</b> = victorias y derrotas · <b>% vict.</b> = porcentaje de partidas ganadas · <b>K/D</b> = kills entre muertes · <b>ACS</b> = puntuación media por ronda · <b>ADR</b> = daño medio por ronda · <b>HS%</b> = porcentaje de disparos a la cabeza · <b>RR neto</b> = RR ganado o perdido.</p>`+(rows?`<p><b>Quién rinde mejor y peor en cada tipo de grupo</b> (mínimo 4 partidas):</p><ul>${rows}</ul>`:"")+`</div>`;
+  return `<div class="panel expl"><p><b>¿Qué es esto?</b> Cada partida se clasifica según cuántos jugadores iban juntos en la misma party y en el mismo equipo: <b>Solo</b> (1), <b>Dúo</b> (2), <b>Trío</b> (3), <b>Cuarteto</b> (4) y <b>Stack de 5</b>. Así se ve cuánto cambia el rendimiento según con cuántos se juega. En la tabla: <b>Partidas</b> = cuántas se jugaron así · <b>V-D-E</b> = victorias, derrotas y empates · <b>% vict.</b> = porcentaje de partidas ganadas · <b>K/D</b> = kills entre muertes · <b>ACS</b> = puntuación media por ronda · <b>ADR</b> = daño medio por ronda · <b>HS%</b> = porcentaje de disparos a la cabeza · <b>RR neto</b> = RR ganado o perdido.</p>`+(rows?`<p><b>Quién rinde mejor y peor en cada tipo de grupo</b> (mínimo 4 partidas):</p><ul>${rows}</ul>`:"")+`</div>`;
 }
 function secGroups(){
   const gl=byGroup(ALL);
@@ -970,7 +992,7 @@ function renderSummary(){
   const rows=P.map((p,i)=>({p,i}));
   if(sortKey) rows.sort((a,b)=>sortDir*(a.p[sortKey]-b.p[sortKey]));
   document.querySelector("#summary tbody").innerHTML=rows.map(({p,i})=>{
-    const pips=p.g.slice(0,10).reverse().map(x=>`<span class="pip ${x.w?"w":"l"}" title="${fdate(x.date)} ${esc(x.map)} ${esc(x.sc)}">${x.w?"V":"D"}</span>`).join("");
+    const pips=p.g.slice(0,10).reverse().map(x=>`<span class="pip ${resultCls(x)}" title="${fdate(x.date)} ${esc(x.map)} ${esc(x.sc)}">${x.draw?"E":x.w?"V":"D"}</span>`).join("");
     const w=Math.round(Math.abs(p.net)/maxNet*50);
     return `<tr class="${i===sel?"sel":""}">
       <td><button type="button" class="who" data-i="${i}" aria-pressed="${i===sel}">${av(p,28)}<b>${esc(p.n)}</b><span>#${esc(p.tag)}</span></button></td>
@@ -984,7 +1006,7 @@ function renderSummary(){
 
 function playerText(p){
   const s=p.s, T=[];
-  T.push(`${s.v} victorias y ${s.l} derrotas (${s.wr}%) en ${s.n} partidas, con K/D ${fmt2(s.kd)} y ACS ${s.acs}.`);
+  T.push(`${s.v} victorias, ${s.l} derrotas${s.d?` y ${s.d} empate${s.d===1?"":"s"}`:""} (${s.wr}% de victorias) en ${s.n} partidas, con K/D ${fmt2(s.kd)} y ACS ${s.acs}.`);
   if(s.rr!=null) T.push(`RR neto ${sgn(s.rr)} en ${s.rrN} partidas con dato`+(isFinite(p.winRR)&&isFinite(p.lossRR)&&p.winRR&&p.lossRR?`: gana de media ${fmt1(p.winRR)} RR por victoria y pierde ${fmt1(-p.lossRR)} por derrota.`:"."));
   const ag={}; p.g.forEach(x=>ag[x.ag]=(ag[x.ag]||0)+1);
   const top=Object.entries(ag).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>`${k} (${n})`);
@@ -1003,7 +1025,7 @@ function secPlayers(){
 }
 
 function mapStats(){
-  const m={}; ALL.forEach(x=>{const o=m[x.map]||(m[x.map]={n:0,w:0});o.n++;if(x.w)o.w++});
+  const m={}; ALL.forEach(x=>{const o=m[x.map]||(m[x.map]={n:0,w:0,d:0});o.n++;if(x.w)o.w++;if(x.draw)o.d++});
   return Object.entries(m).map(([k,o])=>({map:k,n:o.n,w:o.w,pct:o.w/o.n})).sort((a,b)=>b.pct-a.pct||b.n-a.n);
 }
 function secInsights(){
@@ -1029,8 +1051,8 @@ function secInsights(){
 }
 function secMapsAgents(){
   const ms=mapStats();
-  const maps=`<table><thead><tr><th>Mapa</th><th class="num">Partidas</th><th class="num">V-D</th><th>Victorias</th></tr></thead><tbody>`+
-    ms.map(o=>`<tr><td>${esc(o.map)}</td><td class="num">${o.n}</td><td class="num">${o.w}-${o.n-o.w}</td><td><div class="bar-cell"><div class="t"><i style="width:${Math.round(o.pct*100)}%"></i></div><span class="num" style="width:40px">${Math.round(o.pct*100)}%</span></div></td></tr>`).join("")+`</tbody></table>`;
+  const maps=`<table><thead><tr><th>Mapa</th><th class="num">Partidas</th><th class="num">V-D-E</th><th>Victorias</th></tr></thead><tbody>`+
+    ms.map(o=>`<tr><td>${esc(o.map)}</td><td class="num">${o.n}</td><td class="num">${balanceShort(o.w,o.n-o.w-o.d,o.d)}</td><td><div class="bar-cell"><div class="t"><i style="width:${Math.round(o.pct*100)}%"></i></div><span class="num" style="width:40px">${Math.round(o.pct*100)}%</span></div></td></tr>`).join("")+`</tbody></table>`;
   const ag={}; ALL.forEach(x=>{const o=ag[x.ag]||(ag[x.ag]={n:0,w:0,ps:new Set()});o.n++;if(x.w)o.w++;o.ps.add(x.p.n)});
   const rows=Object.entries(ag).map(([k,o])=>({a:k,n:o.n,w:o.w,ps:[...o.ps]})).sort((a,b)=>b.n-a.n||b.w-a.w).slice(0,12);
   const agents=`<table><thead><tr><th>Agente</th><th class="num">Partidas</th><th class="num">% vict.</th><th>Quién</th></tr></thead><tbody>`+
@@ -1048,7 +1070,7 @@ function spark(p){
   const X=i=>L+(W-L-R)*i/(pts.length-1), Y=v=>T+(H-T-B)*(1-(v-y0)/(y1-y0));
   const line=pts.map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" ");
   const area=line+" L"+X(pts.length-1).toFixed(1)+","+Y(0).toFixed(1)+" L"+X(0).toFixed(1)+","+Y(0).toFixed(1)+" Z";
-  const dots=chrono.map((x,i)=>`<circle class="dot ${x.w?"w":"l"}" cx="${X(i+1).toFixed(1)}" cy="${Y(pts[i+1]).toFixed(1)}" r="${chrono.length>20?3.5:5}"><title>${fdate(x.date)} ${esc(x.map)} · ${esc(x.ag)} · ${x.w?"Victoria":"Derrota"} ${esc(x.sc)} · ${sgn(x.rr)} RR</title></circle>`).join("");
+  const dots=chrono.map((x,i)=>`<circle class="dot ${resultCls(x)}" cx="${X(i+1).toFixed(1)}" cy="${Y(pts[i+1]).toFixed(1)}" r="${chrono.length>20?3.5:5}"><title>${fdate(x.date)} ${esc(x.map)} · ${esc(x.ag)} · ${resultOf(x)} ${esc(x.sc)} · ${sgn(x.rr)} RR</title></circle>`).join("");
   const end=pts[pts.length-1], ex=X(pts.length-1);
   return `<div class="chart"><h4>RR acumulado (de la más antigua a la más reciente)</h4><svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="RR acumulado de ${esc(p.n)}: ${sgn(end)}">
     <line class="grid" x1="${L}" x2="${W-R}" y1="${Y(hi).toFixed(1)}" y2="${Y(hi).toFixed(1)}"/>
@@ -1065,10 +1087,10 @@ function spark(p){
 function renderDetail(){
   const p=P[sel], s=p.s;
   const kp=[["Rango",rkLine(p.rank,p.rr+" RR"),1],["Peak",rkLine(p.peak),1],["Última partida",sgn(p.last)+" RR"],
-    ["Balance",`${s.v}V - ${s.l}D`],["% victorias",s.wr+"%"],["K/D",fmt2(s.kd)],["ACS",s.acs],["ADR",s.adr],["HS%",s.hs],["RR neto",sgn(p.net)]];
+    ["Balance",balance(s.v,s.l,s.d)],["% victorias",s.wr+"%"],["K/D",fmt2(s.kd)],["ACS",s.acs],["ADR",s.adr],["HS%",s.hs],["RR neto",sgn(p.net)]];
   if(p.hasFb) kp.push(["Primeras bajas",p.fb],["Primeras muertes",p.fd],["Multikills (3+)",p.mk]);
   if(p.ci!=null) kp.push(["Clutches",p.cg+"/"+p.ci],["Ases",p.ases]);
-  const rows=p.g.map((x,mi)=>`<tr class="mrow${x.sb?" exp":""}" data-mi="${mi}"${x.sb?` tabindex="0" role="button" aria-expanded="false" title="Ver la partida completa"`:""}><td>${x.sb?'<span class="chev" aria-hidden="true">▸</span>':""}${fdate(x.date)}</td><td>${esc(x.map)}</td><td>${ri(x.ag)}${esc(x.ag)}</td><td class="${x.w?"res-w":"res-l"}">${x.w?"Victoria":"Derrota"} ${esc(x.sc)}</td><td class="num ${x.rr==null?"":x.rr>=0?"pos-t":"neg-t"}"><b>${x.rr==null?"-":sgn(x.rr)}</b></td><td class="num">${x.k}/${x.d}/${x.a}</td><td class="num">${x.acs}</td><td class="num">${x.adr}</td><td class="num">${x.hs}</td><td>${esc(x.grp)}</td><td>${esc(x.con.join(", ")||"-")}</td></tr>`).join("");
+  const rows=p.g.map((x,mi)=>`<tr class="mrow${x.sb?" exp":""}" data-mi="${mi}"${x.sb?` tabindex="0" role="button" aria-expanded="false" title="Ver la partida completa"`:""}><td>${x.sb?'<span class="chev" aria-hidden="true">▸</span>':""}${fdate(x.date)}</td><td>${esc(x.map)}</td><td>${ri(x.ag)}${esc(x.ag)}</td><td class="${x.w?"res-w":"res-l"}">${resultOf(x)} ${esc(x.sc)}</td><td class="num ${x.rr==null?"":x.rr>=0?"pos-t":"neg-t"}"><b>${x.rr==null?"-":sgn(x.rr)}</b></td><td class="num">${x.k}/${x.d}/${x.a}</td><td class="num">${x.acs}</td><td class="num">${x.adr}</td><td class="num">${x.hs}</td><td>${esc(x.grp)}</td><td>${esc(x.con.join(", ")||"-")}</td></tr>`).join("");
   document.getElementById("detail").innerHTML=`
     <div class="psel">${P.map((q,i)=>`<button type="button" class="who2" data-i="${i}" aria-pressed="${i===sel}">${av(q,24)}${esc(q.n)}</button>`).join("")}</div>
     <div class="dhead">${av(p,56)}${rb(p.rank,40)}<h3>${esc(p.n)}</h3><span class="tag">#${esc(p.tag)}</span><a class="trk" href="https://tracker.gg/valorant/profile/riot/${encodeURIComponent(p.n+"#"+p.tag)}/overview" target="_blank" rel="noopener">Ver en tracker.gg ↗</a></div>
@@ -1088,8 +1110,8 @@ function miRow(x,mi,i,q){
   const kd=j.d?j.k/j.d:j.k, pm=j.k-j.d, dd=j.dd==null?null:Math.round(j.dd), face=(ICON.agents[x.ag]||{}).face;
   const rk=j.rango&&!/^Un/.test(j.rango)?esRank(j.rango):null;
   const rr=x.rr==null?'<span class="anon">–</span>':'<span class="rrp '+(x.rr>=0?"pos":"neg")+'">'+sgn(x.rr)+'</span>';
-  return '<tr class="mi '+(x.w?"w":"l")+(x.sb?" has":"")+'" data-mi="'+mi+'" data-p="'+i+'"'+(x.sb?' tabindex="0" role="button" title="Ver la partida completa"':'')+'><td><div class="sx-pw"><span class="sx-st" style="background:var(--'+(x.w?"win":"loss")+')"></span>'+(face?'<img class="sx-ag" src="'+face+'" width="44" height="44" alt="'+esc(x.ag)+'" loading="lazy">':'')+'<div><div class="sx-n">'+esc(x.map)+'</div><div class="sx-r">'+(function(){ try{ return new Date(x.at||x.date).toLocaleString("es-ES",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Europe/Madrid"}).replace(","," ·"); }catch(e){ return fdate(x.date); } })()+' · '+esc(x.ag)+'</div></div></div></td>'
-   +'<td class="'+(x.w?"res-w":"res-l")+'">'+(x.w?"Victoria":"Derrota")+'<small class="sx-sc">'+esc(x.sc)+'</small></td><td class="sx-i">'+(rk?rb(rk,26):'<span class="anon">–</span>')+'</td>'
+  return '<tr class="mi '+resultCls(x)+(x.sb?" has":"")+'" data-mi="'+mi+'" data-p="'+i+'"'+(x.sb?' tabindex="0" role="button" title="Ver la partida completa"':'')+'><td><div class="sx-pw"><span class="sx-st" style="background:var(--'+(x.draw?"accent":x.w?"win":"loss")+')"></span>'+(face?'<img class="sx-ag" src="'+face+'" width="44" height="44" alt="'+esc(x.ag)+'" loading="lazy">':'')+'<div><div class="sx-n">'+esc(x.map)+'</div><div class="sx-r">'+(function(){ try{ return new Date(x.at||x.date).toLocaleString("es-ES",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Europe/Madrid"}).replace(","," ·"); }catch(e){ return fdate(x.date); } })()+' · '+esc(x.ag)+'</div></div></div></td>'
+   +'<td class="res-'+resultCls(x)+'">'+resultOf(x)+'<small class="sx-sc">'+esc(x.sc)+'</small></td><td class="sx-i">'+(rk?rb(rk,26):'<span class="anon">–</span>')+'</td>'
    +'<td class="num">'+f(j.score)+'</td><td class="num sx-acs">'+j.acs+'</td><td class="num">'+j.k+'</td><td class="num">'+j.d+'</td><td class="num">'+j.a+'</td><td class="num '+cl(pm)+'">'+sg(pm)+'</td><td class="num '+(kd>=1?"pos":"neg")+'">'+kd.toFixed(1)+'</td>'
    +'<td class="num '+(dd==null?"":cl(dd))+'">'+f(dd,sg)+'</td><td class="num">'+f(j.adr,v=>v.toFixed?v.toFixed(1):v)+'</td><td class="num">'+f(j.hs,v=>v+"%")+'</td><td class="num">'+f(j.kast,v=>v+"%")+'</td><td class="num">'+f(j.fk)+'</td><td class="num">'+f(j.fd)+'</td><td class="num">'+f(j.mk)+'</td><td class="num">'+rr+'</td><td class="mi-g">'+(x.sb?"▸":"")+'</td></tr>';
 }
@@ -1099,7 +1121,7 @@ function scoreboard(x){
   const f=(v,fn)=>v==null?'<span class="anon">–</span>':(fn?fn(v):v);
   const sg=v=>v>0?"+"+v:String(v), cl=v=>v>0?"pos":v<0?"neg":"";
   const eq=(k,t)=>{
-    const ps=x.sb.filter(j=>j.equipo===k), win=k==="mio"?x.w:!x.w;
+    const ps=x.sb.filter(j=>j.equipo===k), win=!x.draw&&(k==="mio"?x.w:!x.w);
     const cnt={}; ps.forEach(j=>{ if(j.party) cnt[j.party]=(cnt[j.party]||0)+1; });
     const rows=ps.map(j=>{
       const kd=j.d?j.k/j.d:j.k, pm=j.k-j.d, face=(ICON.agents[j.agente]||{}).face;
@@ -1117,7 +1139,7 @@ function scoreboard(x){
     return '<div class="sbt2"><table class="sx"><thead><tr class="sx-h '+(win?"w":"l")+'"><th class="sx-t">'+t+'</th><th class="sx-i"></th><th class="num" title="Puntuación total">TRS</th><th class="num" title="Puntuación media por ronda">ACS</th><th class="num">K</th><th class="num">D</th><th class="num">A</th><th class="num" title="Kills menos muertes">+/-</th><th class="num">K/D</th><th class="num" title="Daño hecho menos recibido, por ronda">DDΔ</th><th class="num">ADR</th><th class="num">HS%</th><th class="num" title="Rondas con kill, asistencia, supervivencia o intercambio">KAST</th><th class="num" title="Primeras bajas">FK</th><th class="num" title="Primeras muertes">FD</th><th class="num" title="Rondas con 2 o más kills">MK</th><th class="num">RR</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   };
   const tl=x.id?'<p class="small0 pad" style="margin:0"><a href="https://tracker.gg/valorant/match/'+encodeURIComponent(x.id)+'" target="_blank" rel="noopener noreferrer">Ver la partida completa en tracker.gg ↗</a></p>':"";
-  return '<div class="sb2">'+eq("mio","Su equipo · "+(x.w?"Victoria":"Derrota")+" "+esc(x.sc))+eq("rival","Equipo rival · "+(x.w?"Derrota":"Victoria")+" "+esc(inv))+tl+'</div>';
+  return '<div class="sb2">'+eq("mio","Su equipo · "+resultOf(x)+" "+esc(x.sc))+eq("rival","Equipo rival · "+(x.draw?"Empate":x.w?"Derrota":"Victoria")+" "+esc(inv))+tl+'</div>';
 }
 function toggleMatch(tr){
   const open=tr.getAttribute("aria-expanded")==="true", nx=tr.nextElementSibling;
@@ -1126,7 +1148,7 @@ function toggleMatch(tr){
   const d=document.createElement("tr"); d.className="mdet"; d.innerHTML=`<td colspan="${tr.children.length}">${scoreboard(x)}</td>`;
   tr.after(d); tr.setAttribute("aria-expanded","true"); tr.querySelector(".chev").textContent="▾";
 }
-function renderGroupsOnly(){ document.getElementById("groups").innerHTML=secGroups(); }
+function renderGroupsOnly(){ document.getElementById("groups").innerHTML=secGroups(); annotateScopes(); }
 
 /* ---------- secciones nuevas ---------- */
 const PCOL=["#e4572e","#17bebb","#e8b400","#76b041","#a86cc1","#4e8fdc","#f28ab2"];
@@ -1181,7 +1203,7 @@ function metricDefs(){
    {k:"Asistencias por partida",f:per(p=>p.ast),fm:fmt1,hi:1,b:"Sirve a todos en bandeja.",w:"Ni para asistir."},
    {k:"Primeras bajas por partida",f:p=>p.hasFb?p.fb/p.g.length:null,fm:fmt1,hi:1,b:"Abre las rondas.",w:"No abre ni una."},
    {k:"Primeras muertes por partida",f:p=>p.hasFb?p.fd/p.g.length:null,fm:fmt1,hi:0,b:"Casi nunca cae el primero.",w:"Siempre el primero en caer."},
-   {k:"Multikills por partida",f:p=>p.hasFb?p.mk/p.g.length:null,fm:fmt2,hi:1,b:"Se viene arriba.",w:"Nunca se viene arriba."},
+   {k:"Multikills (3+) por partida",f:p=>p.hasFb?p.mk/p.g.length:null,fm:fmt2,hi:1,b:"Se viene arriba.",w:"Nunca se viene arriba."},
    {k:"Clutches ganados",f:p=>p.ci>0?100*p.cg/p.ci:null,fm:v=>Math.round(v)+"%",hi:1,b:"Salva rondas imposibles.",w:"Se queda solo y se rinde."},
    {k:"Compras completas perdidas",f:p=>p.cc>=5?100*p.ccp/p.cc:null,fm:v=>Math.round(v)+"%",hi:0,b:"Compra y rinde.",w:"Gasta mucho y pierde igual."},
    {k:"Rondas ganadas en ataque",f:p=>p.atn>=20?100*p.atw/p.atn:null,fm:v=>Math.round(v)+"%",hi:1,b:"Un atacante de verdad.",w:"Atacando es un estorbo."},
@@ -1203,7 +1225,7 @@ function secCards(){
     return `<article class="card">
       <div class="cd-top">${av(p,60)}<div class="cd-id"><b>${esc(p.n)}</b><span>#${esc(p.tag)}</span></div></div>
       <div class="cd-rank">${rb(p.rank,34)}<div><b>${esc(p.rank)}</b><span>${p.rr} RR · pico ${esc(p.peak)}</span></div></div>
-      <div class="cd-rec"><span><b>${p.s.v}</b>V</span><span><b>${p.s.l}</b>D</span><span><b>${p.s.wr}%</b></span><span class="${p.net>=0?"pos-t":"neg-t"}"><b>${sgn(p.net)}</b> RR</span></div>
+      <div class="cd-rec"><span><b>${p.s.v}</b>V</span><span><b>${p.s.l}</b>D</span>${p.s.d?`<span><b>${p.s.d}</b>E</span>`:""}<span><b>${p.s.wr}%</b></span><span class="${p.net>=0?"pos-t":"neg-t"}"><b>${sgn(p.net)}</b> RR</span></div>
       <h4 class="cd-h good">Lo mejor</h4><ul class="cd-list">${best.map(o=>li(o,true)).join("")}</ul>
       <h4 class="cd-h bad">Lo peor</h4><ul class="cd-list">${worst.map(o=>li(o,false)).join("")}</ul></article>`; }).join("");
   return sec("tarjetas",12,"Tarjeta de jugador",`<div class="cards">${cards}</div><p class="small0">Las tres cifras en las que cada uno sale mejor y peor parado frente al resto del grupo (comparadas con la media del grupo, no solo por puesto).</p>`);
@@ -1241,23 +1263,23 @@ function secSyn(){
   return sec("sinergia",7,"Quién carrea a quién",`<div class="panel">${tabs}<div class="scroll"><table class="syn"><thead><tr><th>Jugador</th>${head}</tr></thead><tbody>${rows}${foot}</tbody></table></div>
     <p class="small">Cómo lee la tabla: fila = el jugador; columna = con quién juega en el mismo equipo. El número es cuánto cambia su ${synM==="wr"?"porcentaje de victorias (en puntos)":"ACS"} cuando juegan juntos frente a cuando no. Debajo, partidas con él / sin él. Mínimo 4 partidas en cada lado.</p>${txt}</div>`,"syn-sec");
 }
-function renderSyn(){ const e=document.getElementById("sinergia"); if(!e) return; const h=secSyn(); const t=document.createElement("div"); t.innerHTML=h; if(t.firstChild) e.replaceWith(t.firstChild); }
+function renderSyn(){ const e=document.getElementById("sinergia"); if(!e) return; const h=secSyn(); const t=document.createElement("div"); t.innerHTML=h; if(t.firstChild) e.replaceWith(t.firstChild); annotateScopes(); }
 
 /* mejor hora y día */
 function secHorario(){
   const U=uniq().map(x=>Object.assign({lp:localParts(x.at)},x)).filter(x=>x.lp);
   if(U.length<Math.max(10,ALL.length*.1)) return "";
-  const agg=(keyf,n)=>{ const o=Array.from({length:n},()=>({n:0,w:0})); U.forEach(x=>{const r=o[keyf(x)]; r.n++; if(x.w) r.w++;}); return o; };
+  const agg=(keyf,n)=>{ const o=Array.from({length:n},()=>({n:0,w:0,d:0})); U.forEach(x=>{const r=o[keyf(x)]; r.n++; if(x.w) r.w++; if(x.draw) r.d++;}); return o; };
   const slots=agg(x=>Math.floor(x.lp.h/3),8), days=agg(x=>x.lp.wd,7);
   const slotL=i=>`${String(i*3).padStart(2,"0")}:00–${String(i*3+3).padStart(2,"0")}:00`;
-  const bars=(o,lab)=>`<table><tbody>`+o.map((r,i)=>`<tr><td>${esc(lab(i))}</td><td class="num">${r.n?`${r.w}-${r.n-r.w}`:"-"}</td><td><div class="bar-cell"><div class="t"><i style="width:${r.n?Math.round(100*r.w/r.n):0}%;${r.n&&100*r.w/r.n<45?"background:var(--loss)":r.n&&100*r.w/r.n>=55?"background:var(--win)":""}"></i></div><span class="num" style="width:62px">${r.n?Math.round(100*r.w/r.n)+"%":"-"}<small class="nn"> (${r.n})</small></span></div></td></tr>`).join("")+`</tbody></table>`;
+  const bars=(o,lab)=>`<table><tbody>`+o.map((r,i)=>`<tr><td>${esc(lab(i))}</td><td class="num">${r.n?balanceShort(r.w,r.n-r.w-r.d,r.d):"-"}</td><td><div class="bar-cell"><div class="t"><i style="width:${r.n?Math.round(100*r.w/r.n):0}%;${r.n&&100*r.w/r.n<45?"background:var(--loss)":r.n&&100*r.w/r.n>=55?"background:var(--win)":""}"></i></div><span class="num" style="width:62px">${r.n?Math.round(100*r.w/r.n)+"%":"-"}<small class="nn"> (${r.n})</small></span></div></td></tr>`).join("")+`</tbody></table>`;
   const best=(o,lab)=>{ const ok=o.map((r,i)=>({r,i})).filter(z=>z.r.n>=4).sort((a,b)=>b.r.w/b.r.n-a.r.w/a.r.n); return ok.length>=2?{b:ok[0],w:ok[ok.length-1],lab}:null; };
   const bs=best(slots,slotL), bd=best(days,i=>DIAS[i]);
-  const late=U.filter(x=>x.lp.h>=2&&x.lp.h<7), lw=late.filter(x=>x.w).length;
+  const late=U.filter(x=>x.lp.h>=2&&x.lp.h<7), lw=late.filter(x=>x.w).length, ld=late.filter(isDraw).length;
   let t=`<ul class="syn-t">`;
   if(bs) t+=`<li>Mejor franja: <b>${slotL(bs.b.i)}</b> (${Math.round(100*bs.b.r.w/bs.b.r.n)}% en ${bs.b.r.n} partidas). Peor: <b>${slotL(bs.w.i)}</b> (${Math.round(100*bs.w.r.w/bs.w.r.n)}% en ${bs.w.r.n}). ${bs.w.i<=2?"A esas horas ya no juegan, sufren.":"Lo de elegir bien la hora no es lo vuestro."}</li>`;
   if(bd) t+=`<li>Mejor día: <b>${DIAS[bd.b.i]}</b> (${Math.round(100*bd.b.r.w/bd.b.r.n)}%). Peor: <b>${DIAS[bd.w.i]}</b> (${Math.round(100*bd.w.r.w/bd.w.r.n)}%).</li>`;
-  if(late.length>=3) t+=`<li>Después de las 2 de la madrugada (hasta las 7): <b>${lw}-${late.length-lw}</b> (${Math.round(100*lw/late.length)}%). ${lw/late.length<.4?"Hay quien debería irse a dormir, y se nota.":"Aguantan despiertos, y al menos no lo pagan."}</li>`;
+  if(late.length>=3) t+=`<li>Después de las 2 de la madrugada (hasta las 7): <b>${balanceShort(lw,late.length-lw-ld,ld)}</b> (${Math.round(100*lw/late.length)}%). ${lw/late.length<.4?"Hay quien debería irse a dormir, y se nota.":"Aguantan despiertos, y al menos no lo pagan."}</li>`;
   t+=`</ul>`;
   return sec("horario",5,"Mejor hora y día para jugar",`<div class="panel pad"><div class="sub-h">Por franja horaria (hora de Madrid)</div>${bars(slots,slotL)}<div class="sub-h" style="margin-top:14px">Por día de la semana</div>${bars(days,i=>DIAS[i])}${t}<p class="small0">Partidas del grupo contadas una sola vez. Entre paréntesis, partidas en esa franja; con pocas, la cifra no es fiable.</p></div>`);
 }
@@ -1272,9 +1294,10 @@ function secClutch(){
   if(most&&most.cg>0) t.push(`<b>${esc(most.n)}</b> es quien más clutches gana (${most.cg}). Lo que se dice un héroe cuando ya es tarde.`);
   if(V.length>=2){ const b=V.slice().sort((x,y)=>y.cg/y.ci-x.cg/x.ci)[0], w=V.slice().sort((x,y)=>x.cg/x.ci-y.cg/y.ci)[0];
     t.push(`Mejor porcentaje de clutches: <b>${esc(b.n)}</b> (${pct(b.cg,b.ci)}% de ${b.ci}). Peor: <b>${esc(w.n)}</b> (${pct(w.cg,w.ci)}% de ${w.ci}); cuando se queda solo, se despide.`); }
-  const as=P.slice().sort((a,b)=>b.ases-a.ases)[0]; if(as&&as.ases>0) t.push(`Ases: <b>${esc(as.n)}</b> tiene ${as.ases}. Los demás, cero ases; la envidia se nota.`);
+  const ases=P.filter(p=>p.ases>0).sort((a,b)=>b.ases-a.ases);
+  if(ases.length) t.push(`Ases: ${ases.map(p=>`<b>${esc(p.n)}</b> ${p.ases}`).join(" · ")}. ${ases.length===1?"El resto, cero ases; la envidia se nota.":"Hay competencia por limpiar equipos enteros."}`);
   else t.push(`Ases en total: 0. Nadie ha limpiado un equipo entero en estas partidas.`);
-  return sec("clutch",6,"Clutches y ases",`<div class="panel"><div class="scroll"><table class="wraph"><thead><tr><th>Jugador</th><th class="num">Clutch</th><th class="num">%</th><th class="num">Ases</th><th class="num">Multi-kills (3+)</th><th class="num">1ªs bajas</th><th class="num">1ªs muertes</th></tr></thead><tbody>${rows}</tbody></table></div><ul class="syn-t pad">${t.map(x=>`<li>${x}</li>`).join("")}</ul><p class="small">Clutch = quedarse vivo contra uno o más rivales y que tu equipo gane la ronda. Se calcula de las kills de cada ronda.</p></div>`);
+  return sec("clutch",6,"Clutches y ases",`<div class="panel"><div class="scroll"><table class="wraph"><thead><tr><th>Jugador</th><th class="num">Clutch</th><th class="num">%</th><th class="num">Ases</th><th class="num">Multikills (3+)</th><th class="num">1ªs bajas</th><th class="num">1ªs muertes</th></tr></thead><tbody>${rows}</tbody></table></div><ul class="syn-t pad">${t.map(x=>`<li>${x}</li>`).join("")}</ul><p class="small">Clutch = quedarse vivo contra uno o más rivales y que tu equipo gane la ronda. Se calcula de las kills de cada ronda.</p></div>`);
 }
 
 /* economía */
@@ -1316,7 +1339,7 @@ function secArmas(){
   };
   return sec("armas",6,"Armas",`<div class="panel" id="armasbody">${render()}</div>`);
 }
-function renderArmas(){ const e=document.getElementById("armasbody"); if(!e) return; const s=secArmas(); const t=document.createElement("div"); t.innerHTML=s; const n=t.querySelector("#armasbody"); if(n) e.innerHTML=n.innerHTML; }
+function renderArmas(){ const e=document.getElementById("armasbody"); if(!e) return; const s=secArmas(); const t=document.createElement("div"); t.innerHTML=s; const n=t.querySelector("#armasbody"); if(n) e.innerHTML=n.innerHTML; annotateScopes(); }
 
 /* ataque y defensa */
 let EQ=null, FLTR=null;
@@ -1325,10 +1348,10 @@ function secEquipo(){
   const L=EQ.partidas.filter(m=>m.n>=2&&(!FLTR||(Date.parse(m.inicio)>=FLTR.d&&Date.parse(m.inicio)<=FLTR.h)));
   if(!L.length) return "";
   const z=()=>[0,0], add=(a,b)=>{a[0]+=b[0];a[1]+=b[1]};
-  const T={w:0,pg:z(),pa:z(),pd:z(),r2g:z(),r2p:z(),at:z(),df:z(),fb:z(),fbc:z()}, M={};
+  const T={w:0,d:0,pg:z(),pa:z(),pd:z(),r2g:z(),r2p:z(),at:z(),df:z(),fb:z(),fbc:z()}, M={};
   L.forEach(m=>{
-    if(m.w) T.w++;
-    const o=M[m.mapa]||(M[m.mapa]={n:0,w:0,p:z(),a:z(),d:z()}); o.n++; if(m.w) o.w++;
+    const sp=scoreParts(m.marcador), draw=!!sp&&sp[0]===sp[1]; if(m.w&&!draw) T.w++; if(draw) T.d++;
+    const o=M[m.mapa]||(M[m.mapa]={n:0,w:0,e:0,p:z(),a:z(),d:z()}); o.n++; if(m.w&&!draw) o.w++; if(draw) o.e++;
     (m.pist||[]).forEach(x=>{
       T.pg[1]++; o.p[1]++; if(x.gano){T.pg[0]++; o.p[0]++}
       const lado=x.lado==="atq"?T.pa:x.lado==="def"?T.pd:null; if(lado){lado[1]++; if(x.gano) lado[0]++}
@@ -1342,7 +1365,7 @@ function secEquipo(){
   const kp=(t,v,sub,c)=>`<div class="kpi"><small>${t}</small><b${c?` style="color:var(--${c})"`:""}>${v}</b><span>${sub}</span></div>`;
   const cc=(v)=>v==null?"":v>=55?"win":v<=45?"loss":"";
   const kpis=`<div class="kpis">`
-    +kp("Partidas de equipo",L.length,`${T.w} ganadas · ${L.length-T.w} perdidas`)
+    +kp("Partidas de equipo",L.length,`${T.w} ganadas · ${L.length-T.w-T.d} perdidas${T.d?` · ${T.d} empatadas`:""}`)
     +kp("% victorias",f([T.w,L.length]),"partidas del grupo",cc(p([T.w,L.length])))
     +kp("Pistolas ganadas",`${T.pg[0]}<span style="font-size:16px;color:var(--muted)"> / ${T.pg[1]}</span>`,`${f(T.pg)} · ${T.pg[1]-T.pg[0]} perdidas`,cc(p(T.pg)))
     +kp("Pistola atacando",f(T.pa),`${T.pa[0]} de ${T.pa[1]}`,cc(p(T.pa)))
@@ -1423,26 +1446,29 @@ function msMad(s){const u=Date.parse(s+":00Z"); if(isNaN(u)) return NaN; return 
 function fmtTxtF(s){const p=s.split("T"),f=p[0].split("-");return f[2]+"/"+f[1]+" a las "+p[1]}
 const ACTO={n:"VI",ini:"2026-10-14T05:00",ant:"2026-08-18T05:00"};
 function leerFiltro(){
-  const q=new URLSearchParams(location.search), a=q.get("desde")||"", b=q.get("hasta")||"", now=Date.now();
-  if(q.get("todo")) return {d:0,h:Infinity,vd:"",vh:"",txt:"todas las partidas guardadas"};
+  const q=new URLSearchParams(location.search), a=q.get("desde")||"", b=q.get("hasta")||"", preset=q.get("preset")||"";
+  if(q.get("todo")) return {d:0,h:Infinity,vd:"",vh:"",preset:"todo",label:"Todo el historial",txt:"todas las partidas guardadas"};
   if(a||b){
     const d=a&&!isNaN(msMad(a))?msMad(a):0, h=b&&!isNaN(msMad(b))?msMad(b):Infinity;
-    return {d,h,vd:a,vh:b,txt:"partidas"+(a?" desde el "+fmtTxtF(a):"")+(b?" hasta el "+fmtTxtF(b):"")};
+    const detected=preset||(a===ACTO.ant&&b===ACTO.ini?"acto5":a===ACTO.ini&&!b?"acto":"");
+    const label=detected==="acto"?"Acto VI":detected==="acto5"?"Acto V":detected==="hoy"?"Hoy":detected==="7"?"Últimos 7 días":detected==="sem"?"Última semana con partidas":"Periodo elegido";
+    return {d,h,vd:a,vh:b,preset:detected,label,txt:"partidas"+(a?" desde el "+fmtTxtF(a):"")+(b?" hasta el "+fmtTxtF(b):"")};
   }
   const d=msMad(ACTO.ini);
-  return {d,h:Infinity,vd:ACTO.ini,vh:"",txt:"Acto VI (desde el 14/10/2026 a las 05:00)"};
+  return {d,h:Infinity,vd:ACTO.ini,vh:"",preset:"acto",label:"Acto VI",txt:"Acto VI (desde el 14/10/2026 a las 05:00)"};
 }
 function montarActo(F){ const old=document.getElementById("actob"); if(old) old.remove(); let b=null; if(F.vd===ACTO.ini&&F.vh==="") b=["ACTO VI","en curso desde el 14/10/2026 · 05:00"]; else if(F.vd===ACTO.ant&&F.vh===ACTO.ini) b=["ACTO V","18/08/2026 – 14/10/2026"]; if(!b) return; const el=document.createElement("div"); el.id="actob"; el.className="acto-b"; el.innerHTML="<b>"+b[0]+"</b><span>"+b[1]+"</span>"; document.getElementById("meta").before(el); }
 function irFiltro(p){const s=new URLSearchParams(p).toString(); location.href=location.pathname+(s?"?"+s:"")+location.hash}
 function montarFiltro(F){
   const el=document.getElementById("filtro"); if(!el) return;
-  el.innerHTML=`<form class="flt"><label>Desde<input type="datetime-local" id="f-d" value="${F.vd}"></label><label>Hasta<input type="datetime-local" id="f-h" value="${F.vh}"></label><button class="pri">Aplicar</button><span class="pre"><button type="button" data-p="hoy">Hoy</button><button type="button" data-p="acto">Acto VI</button><button type="button" data-p="acto5">Acto V</button><button type="button" data-p="sem">Última semana</button><button type="button" data-p="7">7 días</button><button type="button" data-p="todo">Todo</button></span></form>`;
+  const presets=[["hoy","Hoy"],["acto","Acto VI"],["acto5","Acto V"],["sem","Última semana"],["7","7 días"],["todo","Todo"]];
+  el.innerHTML=`<form class="flt"><label>Desde<input type="datetime-local" id="f-d" value="${F.vd}"></label><label>Hasta<input type="datetime-local" id="f-h" value="${F.vh}"></label><button class="pri">Aplicar</button><span class="pre">${presets.map(([k,l])=>`<button type="button" data-p="${k}" class="${F.preset===k?"active":""}" aria-pressed="${F.preset===k}">${l}</button>`).join("")}</span></form>`;
   el.querySelector("form").addEventListener("submit",e=>{e.preventDefault();const p={},a=document.getElementById("f-d").value,b=document.getElementById("f-h").value;if(a)p.desde=a;if(b)p.hasta=b;irFiltro(p)});
   el.querySelectorAll("[data-p]").forEach(x=>x.addEventListener("click",()=>{const k=x.dataset.p,n=Date.now();
-    if(k==="hoy") irFiltro({desde:fmtMad(n).slice(0,10)+"T00:00"});
-    else if(k==="7") irFiltro({desde:fmtMad(n-7*864e5)});
+    if(k==="hoy") irFiltro({desde:fmtMad(n).slice(0,10)+"T00:00",preset:"hoy"});
+    else if(k==="7") irFiltro({desde:fmtMad(n-7*864e5),preset:"7"});
     else if(k==="todo") irFiltro({todo:1});
-    else if(k==="sem"){const lm=HIST.U.reduce((m,x)=>Math.max(m,Date.parse(x.at)||0),0)||n; irFiltro({desde:fmtMad(msMad(dayKey(lm)+"T00:00")-6*864e5)})} else if(k==="acto5") irFiltro({desde:ACTO.ant,hasta:ACTO.ini}); else irFiltro({})}));
+    else if(k==="sem"){const lm=HIST.U.reduce((m,x)=>Math.max(m,Date.parse(x.at)||0),0)||n; irFiltro({desde:fmtMad(msMad(dayKey(lm)+"T00:00")-6*864e5),preset:"sem"})} else if(k==="acto5") irFiltro({desde:ACTO.ant,hasta:ACTO.ini,preset:"acto5"}); else irFiltro({})}));
 }
 /* ===== v3: panel, rachas, calendario, sesiones, récords, feed, semanas, matriz de mapas, pestañas ===== */
 let HIST={P:[],U:[]};
@@ -1456,18 +1482,18 @@ const kdOf=x=>x.k/Math.max(x.d,1);
 /* ---------- panel de cifras ---------- */
 function secKPI(){
   const U=UNI, n=U.length; if(!n) return "";
-  const w=U.filter(x=>x.w).length, K=sum(ALL,x=>x.k), D=sum(ALL,x=>x.d);
+  const w=U.filter(x=>x.w).length, e=U.filter(isDraw).length, K=sum(ALL,x=>x.k), D=sum(ALL,x=>x.d);
   const days=new Set(U.map(x=>dayKey(new Date(x.at).getTime()))).size;
   const net=sum(P,p=>p.net), acs=Math.round(mean(ALL.map(x=>x.acs)));
   const last=U.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
   const stackN=U.filter(x=>x.gn>=3).length;
   const T=[
     ["Partidas del grupo",n,`${days} día${days===1?"":"s"} con partidas`],
-    ["Victorias",Math.round(100*w/n)+"%",`${w} ganadas · ${n-w} perdidas`],
+    ["Victorias",Math.round(100*w/n)+"%",`${w} ganadas · ${n-w-e} perdidas${e?` · ${e} empatadas`:""}`],
     ["RR del grupo","+"+sum(P,p=>sum(p.g.filter(x=>x.rr>0),x=>x.rr))+" / −"+sum(P,p=>-sum(p.g.filter(x=>x.rr<0),x=>x.rr)),"ganado / perdido"],
     ["K/D medio",fmt2(K/Math.max(D,1)),`ACS medio ${acs}`],
     ["En grupo de 3 o más",stackN,`${Math.round(100*stackN/n)}% de las partidas`],
-    ["Última partida",last?fshort(last.at):"-",last?`${esc(last.map)} · ${last.w?"victoria":"derrota"} ${esc(last.sc)}`:""]
+    ["Última partida",last?fshort(last.at):"-",last?`${esc(last.map)} · ${resultOf(last).toLowerCase()} ${esc(last.sc)}`:""]
   ];
   return sec("kpi",12,"Resumen del periodo",`<div class="kpis">${T.map(t=>`<div class="kpi"><small>${t[0]}</small><b>${t[1]}</b><span>${t[2]}</span></div>`).join("")}</div>`);
 }
@@ -1475,25 +1501,25 @@ function secKPI(){
 /* ---------- rachas ---------- */
 function secRachas(){
   const rows=P.map(p=>{
-    const g=p.g; let cur=0,curW=g.length?g[0].w:true; for(const x of g){ if(x.w===curW) cur++; else break; }
-    let bw=0,bl=0,c=0,pw=null; g.slice().reverse().forEach(x=>{ if(pw===x.w) c++; else {c=1;pw=x.w}; if(x.w) bw=Math.max(bw,c); else bl=Math.max(bl,c); });
-    const pips=g.slice(0,20).reverse().map(x=>`<span class="pip ${x.w?"w":"l"}" title="${fdate(x.date)} ${esc(x.map)} ${esc(x.sc)}">${x.w?"V":"D"}</span>`).join("");
-    return {p,cur,curW,bw,bl,pips};
+    const g=p.g; let cur=0; const curR=g.length?resultCls(g[0]):"w"; for(const x of g){ if(resultCls(x)===curR) cur++; else break; }
+    let bw=0,bl=0,c=0,pw=null; g.slice().reverse().forEach(x=>{ const r=resultCls(x); if(pw===r) c++; else {c=1;pw=r}; if(r==="w") bw=Math.max(bw,c); else if(r==="l") bl=Math.max(bl,c); });
+    const pips=g.slice(0,20).reverse().map(x=>`<span class="pip ${resultCls(x)}" title="${fdate(x.date)} ${esc(x.map)} ${esc(x.sc)}">${x.draw?"E":x.w?"V":"D"}</span>`).join("");
+    return {p,cur,curR,bw,bl,pips};
   });
-  const hot=rows.filter(r=>r.curW).sort((a,b)=>b.cur-a.cur)[0], cold=rows.filter(r=>!r.curW).sort((a,b)=>b.cur-a.cur)[0];
+  const hot=rows.filter(r=>r.curR==="w").sort((a,b)=>b.cur-a.cur)[0], cold=rows.filter(r=>r.curR==="l").sort((a,b)=>b.cur-a.cur)[0];
   let t=`<ul class="syn-t">`;
   if(hot&&hot.cur>=2) t+=`<li><b>${esc(hot.p.n)}</b> está on fire: ${hot.cur} victorias seguidas.</li>`;
   if(cold&&cold.cur>=2) t+=`<li><b>${esc(cold.p.n)}</b> acumula ${cold.cur} derrotas seguidas. Que respire.</li>`;
   const bw=rows.slice().sort((a,b)=>b.bw-a.bw)[0]; if(bw&&bw.bw>=3) t+=`<li>Mejor racha del periodo: <b>${esc(bw.p.n)}</b> con ${bw.bw} victorias seguidas.</li>`;
   t+=`</ul>`;
-  const body=rows.map(r=>`<tr><td>${pname(r.p)}</td><td><span class="chip-r ${r.curW?"w":"l"}">${r.cur}${r.curW?"V":"D"}</span></td><td class="num">${r.bw}</td><td class="num">${r.bl}</td><td><div class="pips">${r.pips}</div></td></tr>`).join("");
+  const body=rows.map(r=>`<tr><td>${pname(r.p)}</td><td><span class="chip-r ${r.curR}">${r.cur}${r.curR==="w"?"V":r.curR==="d"?"E":"D"}</span></td><td class="num">${r.bw}</td><td class="num">${r.bl}</td><td><div class="pips">${r.pips}</div></td></tr>`).join("");
   return sec("rachas",12,"Rachas y forma",`<div class="panel"><div class="scroll"><table class="wraph"><thead><tr><th>Jugador</th><th>Racha actual</th><th class="num">Mejor racha V</th><th class="num">Peor racha D</th><th>Últimas 20 (antigua → reciente)</th></tr></thead><tbody>${body}</tbody></table></div>${t}</div>`);
 }
 
 /* ---------- calendario de actividad (todo el historial) ---------- */
 function secCalendario(){
   const U=HIST.U; if(U.length<3) return "";
-  const per={}; U.forEach(x=>{ const k=dayKey(new Date(x.at).getTime()); const o=per[k]||(per[k]={n:0,w:0}); o.n++; if(x.w) o.w++; });
+  const per={}; U.forEach(x=>{ const k=dayKey(new Date(x.at).getTime()); const o=per[k]||(per[k]={n:0,w:0,d:0}); o.n++; if(x.w) o.w++; if(x.draw) o.d++; });
   const ks=Object.keys(per).sort(); const last=new Date(ks[ks.length-1]+"T12:00:00Z");
   const WEEKS=Math.min(26,Math.max(16,Math.ceil((last-new Date(ks[0]+"T12:00:00Z"))/6048e5)+1));
   const wd=(last.getUTCDay()+6)%7; const end=new Date(last.getTime()+(6-wd)*864e5); const start=new Date(end.getTime()-(WEEKS*7-1)*864e5);
@@ -1502,7 +1528,7 @@ function secCalendario(){
     const d=new Date(start.getTime()+i*864e5), k=d.toISOString().slice(0,10), o=per[k], col=Math.floor(i/7);
     if(i%7===0){ const m=d.getUTCMonth(); if(m!==lastM){ months.push([col,["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][m]]); lastM=m; } }
     let st="", tt=`${k.slice(8)}/${k.slice(5,7)}: sin partidas`;
-    if(o){ const wr=o.w/o.n; const a=25+Math.round(55*o.n/mx); st=`background:${wr>=.5?mixc("--win",a):mixc("--loss",a)}`; tt=`${k.slice(8)}/${k.slice(5,7)}: ${o.n} partida${o.n>1?"s":""} (${o.w}V-${o.n-o.w}D)`; }
+    if(o){ const wr=o.w/o.n; const a=25+Math.round(55*o.n/mx); st=`background:${wr>=.5?mixc("--win",a):mixc("--loss",a)}`; tt=`${k.slice(8)}/${k.slice(5,7)}: ${o.n} partida${o.n>1?"s":""} (${balance(o.w,o.n-o.w-o.d,o.d)})`; }
     if(d>end) break; cells.push(`<i style="${st}" title="${tt}"></i>`);
   }
   const mh=months.map(([c,t])=>`<span style="left:${c*22}px">${t}</span>`).join("");
@@ -1520,14 +1546,14 @@ function secSesiones(){
   const S=sesiones(UNI); if(!S.length) return "";
   const rrBy={}, whoBy={}; ALL.forEach(x=>{ const k=x.id||(x.date+x.map+x.sc+x.at); if(x.rr!=null) rrBy[k]=(rrBy[k]||0)+x.rr; (whoBy[k]||(whoBy[k]=new Set())).add(x.p.n); });
   const kk=x=>x.id||(x.date+x.map+x.sc+x.at);
-  const rows=S.slice(-8).reverse().map(s=>{ const w=s.ms.filter(x=>x.w).length, n=s.ms.length; const who=new Set(); s.ms.forEach(x=>(whoBy[kk(x)]||[]).forEach(p=>who.add(p)));
+  const rows=S.slice(-8).reverse().map(s=>{ const w=s.ms.filter(x=>x.w).length, e=s.ms.filter(isDraw).length, n=s.ms.length; const who=new Set(); s.ms.forEach(x=>(whoBy[kk(x)]||[]).forEach(p=>who.add(p)));
     const rr=sum(s.ms,x=>rrBy[kk(x)]||0); const pc=Math.round(100*w/n);
-    return `<tr><td>${dayKey(s.start).slice(8)}/${dayKey(s.start).slice(5,7)} · ${hhmm(s.start)}–${hhmm(s.last)}</td><td class="num">${n}</td><td class="num">${w}-${n-w}</td><td class="num ${pc>=50?"pos-t":"neg-t"}">${pc}%</td><td class="num ${rr>=0?"pos-t":"neg-t"}">${sgn(rr)}</td><td style="white-space:normal;min-width:140px">${esc([...who].join(", "))}</td></tr>`; }).join("");
-  const H=sesiones(HIST.U), idx=Array.from({length:5},()=>({n:0,w:0})); H.forEach(s=>s.ms.forEach((x,i)=>{ const o=idx[Math.min(i,4)]; o.n++; if(x.w) o.w++; }));
-  const bars=idx.map((o,i)=>{ const p=o.n?Math.round(100*o.w/o.n):0; return `<tr><td>${i<4?"Partida "+(i+1):"5ª o más"}</td><td class="num">${o.n?`${o.w}-${o.n-o.w}`:"-"}</td><td><div class="bar-cell"><div class="t"><i style="width:${p}%;${o.n&&p<45?"background:var(--loss)":o.n&&p>=55?"background:var(--win)":""}"></i></div><span class="num" style="width:62px">${o.n?p+"%":"-"}<small class="nn"> (${o.n})</small></span></div></td></tr>`; }).join("");
+    return `<tr><td>${dayKey(s.start).slice(8)}/${dayKey(s.start).slice(5,7)} · ${hhmm(s.start)}–${hhmm(s.last)}</td><td class="num">${n}</td><td class="num">${balanceShort(w,n-w-e,e)}</td><td class="num ${pc>=50?"pos-t":"neg-t"}">${pc}%</td><td class="num ${rr>=0?"pos-t":"neg-t"}">${sgn(rr)}</td><td style="white-space:normal;min-width:140px">${esc([...who].join(", "))}</td></tr>`; }).join("");
+  const H=sesiones(HIST.U), idx=Array.from({length:5},()=>({n:0,w:0,d:0})); H.forEach(s=>s.ms.forEach((x,i)=>{ const o=idx[Math.min(i,4)]; o.n++; if(x.w) o.w++; if(x.draw) o.d++; }));
+  const bars=idx.map((o,i)=>{ const p=o.n?Math.round(100*o.w/o.n):0; return `<tr><td>${i<4?"Partida "+(i+1):"5ª o más"}</td><td class="num">${o.n?balanceShort(o.w,o.n-o.w-o.d,o.d):"-"}</td><td><div class="bar-cell"><div class="t"><i style="width:${p}%;${o.n&&p<45?"background:var(--loss)":o.n&&p>=55?"background:var(--win)":""}"></i></div><span class="num" style="width:62px">${o.n?p+"%":"-"}<small class="nn"> (${o.n})</small></span></div></td></tr>`; }).join("");
   const ok=idx.filter(o=>o.n>=6); let verd="";
   if(ok.length>=3){ const f=idx[0], l=idx.slice(3).reduce((a,o)=>({n:a.n+o.n,w:a.w+o.w}),{n:0,w:0}); if(f.n>=6&&l.n>=6){ const d=Math.round(100*l.w/l.n)-Math.round(100*f.w/f.n); verd=d<=-8?`Cuanto más se alarga la sesión, peor: la 4ª partida o más rinde ${Math.abs(d)} puntos menos que la primera. A dormir a tiempo.`:d>=8?`Curiosamente mejoran según avanza la noche (${d} puntos más a partir de la 4ª). Calientan despacio.`:`No se nota cansancio: el porcentaje se mantiene parecido de la primera partida a la cuarta.`; } }
-  return sec("sesiones",12,"Sesiones de juego y cansancio",`<div class="two"><div class="panel"><div class="sub-h pad" style="padding-bottom:0">Últimas sesiones (hueco de más de 2 h = sesión nueva)</div><div class="scroll"><table class="wraph"><thead><tr><th>Sesión</th><th class="num">Partidas</th><th class="num">V-D</th><th class="num">%</th><th class="num">RR</th><th>Quién jugó</th></tr></thead><tbody>${rows}</tbody></table></div></div><div class="panel pad"><div class="sub-h">¿Se tiltan? Victorias según el orden de la partida en la sesión</div><table><tbody>${bars}</tbody></table>${verd?`<p class="syn-p" style="padding:10px 0 0">${verd}</p>`:""}<p class="small0">Calculado con todo el historial guardado. Entre paréntesis, partidas; con pocas la cifra no es fiable.</p></div></div>`);
+  return sec("sesiones",12,"Sesiones de juego y cansancio",`<div class="two"><div class="panel"><div class="sub-h pad" style="padding-bottom:0">Últimas sesiones (hueco de más de 2 h = sesión nueva)</div><div class="scroll"><table class="wraph"><thead><tr><th>Sesión</th><th class="num">Partidas</th><th class="num">V-D-E</th><th class="num">%</th><th class="num">RR</th><th>Quién jugó</th></tr></thead><tbody>${rows}</tbody></table></div></div><div class="panel pad"><div class="sub-h">¿Se tiltan? Victorias según el orden de la partida en la sesión</div><table><tbody>${bars}</tbody></table>${verd?`<p class="syn-p" style="padding:10px 0 0">${verd}</p>`:""}<p class="small0">Calculado con todo el historial guardado. Entre paréntesis, partidas; con pocas la cifra no es fiable.</p></div></div>`);
 }
 
 /* ---------- récords ---------- */
@@ -1546,7 +1572,7 @@ function secRecords(){
     ["Más clutches en una partida",best(x=>x.cg||null),v=>String(v)],
     ["Más primeras bajas",best(x=>x.fb),v=>String(v)]
   ].filter(r=>r[1]&&r[1].v!=null&&!(r[0].includes("RR")&&r[1].v===0));
-  const card=([t,r,f])=>{ const x=r.x; return `<div class="rec"><small>${t}</small><b>${f(r.v)}</b><div class="rec-w">${pname(x.p)}</div><span>${esc(x.map)} · ${esc(x.ag)} · ${fdate(x.at)} · ${x.w?"V":"D"} ${esc(x.sc)}</span></div>`; };
+  const card=([t,r,f])=>{ const x=r.x; return `<div class="rec"><small>${t}</small><b>${f(r.v)}</b><div class="rec-w">${pname(x.p)}</div><span>${esc(x.map)} · ${esc(x.ag)} · ${fdate(x.at)} · ${x.draw?"E":x.w?"V":"D"} ${esc(x.sc)}</span></div>`; };
   return sec("records",12,"Récords del periodo",`<div class="recs">${R.map(card).join("")}</div>`);
 }
 
@@ -1556,7 +1582,7 @@ function secFeed(){
   const M=Object.values(by).sort((a,b)=>String(b[0].at).localeCompare(String(a[0].at))).slice(0,14); if(!M.length) return "";
   const cards=M.map(rs=>{ const f=rs[0], mv=rs.slice().sort((a,b)=>b.acs-a.acs)[0];
     const pl=rs.slice().sort((a,b)=>b.acs-a.acs).map(x=>`<li>${pname(x.p)}<span class="fv">${x.k}/${x.d}/${x.a}</span><span class="fa">${x===mv&&rs.length>1?"★ ":""}${Math.round(x.acs)}</span><span class="fr ${x.rr==null?"":x.rr>=0?"pos-t":"neg-t"}">${x.rr==null?"":sgn(x.rr)}</span></li>`).join("");
-    return `<div class="fd ${f.w?"w":"l"}" data-map="${esc(f.map)}"><div class="fd-h"><b>${f.w?"Victoria":"Derrota"} ${esc(f.sc)}</b><span>${esc(f.map)} · ${fshort(f.at)}</span><em>${esc(f.grp||"")}</em></div><ul>${pl}</ul></div>`; }).join("");
+    return `<div class="fd ${resultCls(f)}" data-map="${esc(f.map)}"><div class="fd-h"><b>${resultOf(f)} ${esc(f.sc)}</b><span>${esc(f.map)} · ${fshort(f.at)}</span><em>${esc(f.grp||"")}</em></div><ul>${pl}</ul></div>`; }).join("");
   return sec("feed",12,"Últimas partidas",`<div class="feed">${cards}</div><p class="small0">Cada tarjeta es una partida. Por jugador: kills/muertes/asistencias, ACS (★ el mejor del grupo en esa partida) y RR.</p>`);
 }
 
@@ -1564,12 +1590,12 @@ function secFeed(){
 function secSemanas(){
   const U=HIST.U; if(U.length<8) return "";
   const wk=ms=>{ const d=new Date(dayKey(ms)+"T12:00:00Z"); const wd=(d.getUTCDay()+6)%7; return new Date(d.getTime()-wd*864e5).toISOString().slice(0,10); };
-  const o={}; U.forEach(x=>{ const k=wk(new Date(x.at).getTime()); const r=o[k]||(o[k]={n:0,w:0}); r.n++; if(x.w) r.w++; });
+  const o={}; U.forEach(x=>{ const k=wk(new Date(x.at).getTime()); const r=o[k]||(o[k]={n:0,w:0,d:0}); r.n++; if(x.w) r.w++; if(x.draw) r.d++; });
   const ks=Object.keys(o).sort().slice(-16); if(ks.length<2) return "";
   const W=ks.length*44+44, H=210, L=34, B=34, T=10, bw=30;
   const Y=p=>T+(H-T-B)*(1-p/100);
   const bars=ks.map((k,i)=>{ const r=o[k], p=Math.round(100*r.w/r.n), x=L+i*44+7;
-    return `<rect x="${x}" y="${Y(p).toFixed(1)}" width="${bw}" height="${(H-B-Y(p)).toFixed(1)}" rx="3" fill="${p>=55?"var(--win)":p<45?"var(--loss)":"var(--accent)"}" opacity=".85"><title>Semana del ${k.slice(8)}/${k.slice(5,7)}: ${r.w}V-${r.n-r.w}D (${p}%)</title></rect><text x="${x+bw/2}" y="${(Y(p)-4).toFixed(1)}" text-anchor="middle">${p}</text><text x="${x+bw/2}" y="${H-18}" text-anchor="middle" class="ax">${k.slice(8)}/${k.slice(5,7)}</text><text x="${x+bw/2}" y="${H-6}" text-anchor="middle" class="ax">n=${r.n}</text>`; }).join("");
+    return `<rect x="${x}" y="${Y(p).toFixed(1)}" width="${bw}" height="${(H-B-Y(p)).toFixed(1)}" rx="3" fill="${p>=55?"var(--win)":p<45?"var(--loss)":"var(--accent)"}" opacity=".85"><title>Semana del ${k.slice(8)}/${k.slice(5,7)}: ${balance(r.w,r.n-r.w-r.d,r.d)} (${p}%)</title></rect><text x="${x+bw/2}" y="${(Y(p)-4).toFixed(1)}" text-anchor="middle">${p}</text><text x="${x+bw/2}" y="${H-18}" text-anchor="middle" class="ax">${k.slice(8)}/${k.slice(5,7)}</text><text x="${x+bw/2}" y="${H-6}" text-anchor="middle" class="ax">n=${r.n}</text>`; }).join("");
   return sec("semanas",12,"Tendencia semanal",`<div class="panel pad"><svg class="spark" style="width:${Math.round(W*1.3)}px;max-width:100%;height:auto" viewBox="0 0 ${W} ${H}" role="img" aria-label="Porcentaje de victorias por semana"><line class="grid" x1="${L}" x2="${W-4}" y1="${Y(50)}" y2="${Y(50)}" stroke-dasharray="4 4"/><text x="${L-6}" y="${Y(50)+4}" text-anchor="end">50</text>${bars}</svg><p class="small0">% de victorias del grupo por semana (el lunes marca la semana). Verde: 55% o más; rojo: menos del 45%. Todo el historial guardado.</p></div>`);
 }
 
@@ -1578,7 +1604,7 @@ function secMatrizMapas(){
   const maps=[...new Set(ALL.map(x=>x.map))]; if(maps.length<2) return "";
   const tot={}; ALL.forEach(x=>tot[x.map]=(tot[x.map]||0)+1); maps.sort((a,b)=>tot[b]-tot[a]);
   const head=maps.map(m=>`<th class="syn-h">${esc(m)}</th>`).join("");
-  const body=P.map(p=>`<tr><td class="syn-r">${pname(p)}</td>`+maps.map(m=>{ const g=p.g.filter(x=>x.map===m); if(!g.length) return `<td class="syn-na">·</td>`; const w=g.filter(x=>x.w).length, pc=Math.round(100*w/g.length); return `<td class="syn-c" style="${tint(pc-50,40)}"><b>${pc}%</b><small>${w}-${g.length-w}</small></td>`; }).join("")+`</tr>`).join("");
+  const body=P.map(p=>`<tr><td class="syn-r">${pname(p)}</td>`+maps.map(m=>{ const g=p.g.filter(x=>x.map===m); if(!g.length) return `<td class="syn-na">·</td>`; const w=g.filter(x=>x.w).length, e=g.filter(isDraw).length, pc=Math.round(100*w/g.length); return `<td class="syn-c" style="${tint(pc-50,40)}"><b>${pc}%</b><small>${balanceShort(w,g.length-w-e,e)}</small></td>`; }).join("")+`</tr>`).join("");
   return sec("matrizmapas",12,"Quién rinde en qué mapa",`<div class="panel scroll"><table class="syn"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="small0">Porcentaje de victorias de cada jugador en cada mapa y, debajo, victorias-derrotas. Verde por encima del 50%, rojo por debajo.</p>`);
 }
 
@@ -1593,12 +1619,12 @@ function porPartida(){ const by={}; ALL.forEach(x=>{ (by[mkey(x)]||(by[mkey(x)]=
 /* alineaciones más habituales */
 function secAlineaciones(){
   const M=porPartida().filter(rs=>rs.length>=2); if(M.length<4) return "";
-  const o={}; M.forEach(rs=>{ const k=rs.map(r=>r.p.n).sort().join(" + "); const r=o[k]||(o[k]={k,n:0,w:0}); r.n++; if(rs[0].w) r.w++; });
+  const o={}; M.forEach(rs=>{ const k=rs.map(r=>r.p.n).sort().join(" + "); const r=o[k]||(o[k]={k,n:0,w:0,d:0}); r.n++; if(rs[0].w) r.w++; if(rs[0].draw) r.d++; });
   const L=Object.values(o).filter(r=>r.n>=2).sort((a,b)=>b.n-a.n||b.w-a.w).slice(0,8); if(!L.length) return "";
-  const rows=L.map(r=>`<tr><td style="white-space:normal;min-width:180px">${esc(r.k)}</td><td class="num">${r.n}</td><td class="num">${r.w}-${r.n-r.w}</td><td class="num ${pcs(r.w,r.n)>=50?"pos-t":"neg-t"}">${pcs(r.w,r.n)}%</td></tr>`).join("");
+  const rows=L.map(r=>`<tr><td style="white-space:normal;min-width:180px">${esc(r.k)}</td><td class="num">${r.n}</td><td class="num">${balanceShort(r.w,r.n-r.w-r.d,r.d)}</td><td class="num ${pcs(r.w,r.n)>=50?"pos-t":"neg-t"}">${pcs(r.w,r.n)}%</td></tr>`).join("");
   const ok=L.filter(r=>r.n>=3).sort((a,b)=>b.w/b.n-a.w/a.n); let t="";
   if(ok.length>=2) t=`<p class="syn-p">Con <b>${esc(ok[0].k)}</b> ganan el ${pcs(ok[0].w,ok[0].n)}%; con <b>${esc(ok[ok.length-1].k)}</b>, el ${pcs(ok[ok.length-1].w,ok[ok.length-1].n)}%. Esa mezcla, mejor evitarla.</p>`;
-  return sec("alineaciones",6,"Alineaciones más habituales",`<div class="panel"><div class="scroll"><table class="wraph"><thead><tr><th>Quién juega junto</th><th class="num">Partidas</th><th class="num">V-D</th><th class="num">%</th></tr></thead><tbody>${rows}</tbody></table></div>${t}<p class="small0 pad" style="padding-top:0">Solo cuentan partidas con al menos dos del grupo y combinaciones repetidas.</p></div>`);
+  return sec("alineaciones",6,"Alineaciones más habituales",`<div class="panel"><div class="scroll"><table class="wraph"><thead><tr><th>Quién juega junto</th><th class="num">Partidas</th><th class="num">V-D-E</th><th class="num">%</th></tr></thead><tbody>${rows}</tbody></table></div>${t}<p class="small0 pad" style="padding-top:0">Solo cuentan partidas con al menos dos del grupo y combinaciones repetidas.</p></div>`);
 }
 
 /* con él / sin él */
@@ -1615,26 +1641,26 @@ function secTalisman(){
 
 /* marcadores */
 function secMarcadores(){
-  const U=UNI.map(x=>{ const m=String(x.sc).split(/[-–:]/).map(Number); return m.length===2&&!m.some(isNaN)?Object.assign({a:m[0],b:m[1]},x):null; }).filter(Boolean);
+  const U=UNI.map(x=>{ const m=String(x.sc).split(/[-–:]/).map(Number); return m.length===2&&!m.some(isNaN)?Object.assign({},x,{sa:m[0],sb:m[1]}):null; }).filter(Boolean);
   if(U.length<8) return "";
-  const G=(f)=>{ const s=U.filter(f); return {n:s.length,w:s.filter(x=>x.w).length}; };
+  const G=(f)=>{ const s=U.filter(f); return {n:s.length,w:s.filter(x=>x.w).length,d:s.filter(isDraw).length}; };
   const T=[
-    ["Partidas apretadas (2 rondas o menos de diferencia)",G(x=>Math.abs(x.a-x.b)<=2)],
-    ["Con prórroga (más de 24 rondas)",G(x=>x.a+x.b>24)],
-    ["Paliza a favor (ganadas por 6 o más)",G(x=>x.a-x.b>=6)],
-    ["Paliza en contra (perdidas por 6 o más)",G(x=>x.b-x.a>=6)],
+    ["Partidas apretadas (2 rondas o menos de diferencia)",G(x=>Math.abs(x.sa-x.sb)<=2)],
+    ["Con prórroga (más de 24 rondas)",G(x=>x.sa+x.sb>24)],
+    ["Paliza a favor (ganadas por 6 o más)",G(x=>x.w&&x.sa-x.sb>=6)],
+    ["Paliza en contra (perdidas por 6 o más)",G(x=>!x.w&&!x.draw&&x.sb-x.sa>=6)],
     ["Todas",G(()=>true)]
   ];
-  const body=T.map(([t,g])=>`<tr><td style="white-space:normal">${t}</td><td class="num">${g.n}</td><td class="num">${g.n?g.w+"-"+(g.n-g.w):"-"}</td><td class="num">${g.n?pcs(g.w,g.n)+"%":"-"}</td></tr>`).join("");
-  const close=T[0][1], diff=mean(U.map(x=>x.a-x.b)); let t=[];
+  const body=T.map(([t,g])=>`<tr><td style="white-space:normal">${t}</td><td class="num">${g.n}</td><td class="num">${g.n?balanceShort(g.w,g.n-g.w-g.d,g.d):"-"}</td><td class="num">${g.n?pcs(g.w,g.n)+"%":"-"}</td></tr>`).join("");
+  const close=T[0][1], diff=mean(U.map(x=>x.sa-x.sb)); let t=[];
   if(close.n>=5) t.push(close.w/close.n>=.55?`En las partidas apretadas ganáis el ${pcs(close.w,close.n)}%: sabéis cerrar.`:close.w/close.n<=.45?`En las partidas apretadas ganáis solo el ${pcs(close.w,close.n)}%: se os escapan al final.`:`En las partidas apretadas, ${pcs(close.w,close.n)}%: ni fu ni fa.`);
   t.push(`Diferencia media de rondas: <b>${diff>0?"+":diff<0?"−":""}${fmt2(Math.abs(diff))}</b> por partida.`);
-  return sec("marcadores",6,"Cuando la partida se aprieta",`<div class="panel"><div class="scroll"><table class="wraph"><thead><tr><th>Tipo de partida</th><th class="num">Partidas</th><th class="num">V-D</th><th class="num">%</th></tr></thead><tbody>${body}</tbody></table></div><ul class="syn-t">${t.map(x=>`<li>${x}</li>`).join("")}</ul></div>`);
+  return sec("marcadores",6,"Cuando la partida se aprieta",`<div class="panel"><div class="scroll"><table class="wraph"><thead><tr><th>Tipo de partida</th><th class="num">Partidas</th><th class="num">V-D-E</th><th class="num">%</th></tr></thead><tbody>${body}</tbody></table></div><ul class="syn-t">${t.map(x=>`<li>${x}</li>`).join("")}</ul></div>`);
 }
 
 /* ACS ganando y perdiendo */
 function secCarry(){
-  const rows=P.map(p=>{ const w=p.g.filter(x=>x.w), l=p.g.filter(x=>!x.w); return {p,wn:w.length,ln:l.length,aw:Math.round(mean(w.map(x=>x.acs))),al:Math.round(mean(l.map(x=>x.acs))),kw:sum(w,x=>x.k)/Math.max(sum(w,x=>x.d),1),kl:sum(l,x=>x.k)/Math.max(sum(l,x=>x.d),1)}; }).filter(r=>r.wn>=3&&r.ln>=3);
+  const rows=P.map(p=>{ const w=p.g.filter(x=>x.w), l=p.g.filter(x=>!x.w&&!x.draw); return {p,wn:w.length,ln:l.length,aw:Math.round(mean(w.map(x=>x.acs))),al:Math.round(mean(l.map(x=>x.acs))),kw:sum(w,x=>x.k)/Math.max(sum(w,x=>x.d),1),kl:sum(l,x=>x.k)/Math.max(sum(l,x=>x.d),1)}; }).filter(r=>r.wn>=3&&r.ln>=3);
   if(rows.length<2) return "";
   const body=rows.map(r=>`<tr><td>${pname(r.p)}</td><td class="num">${r.aw}</td><td class="num">${r.al}</td><td class="num ${r.aw-r.al>=0?"pos-t":"neg-t"}">${r.aw-r.al>0?"+":r.aw-r.al<0?"−":""}${Math.abs(r.aw-r.al)}</td><td class="num">${fmt2(r.kw)} / ${fmt2(r.kl)}</td></tr>`).join("");
   const keeps=rows.slice().sort((a,b)=>(a.aw-a.al)-(b.aw-b.al))[0], flips=rows.slice().sort((a,b)=>(b.aw-b.al)-(a.aw-a.al))[0];
@@ -1673,11 +1699,11 @@ function secActividad(){
 
 /* días de más y menos RR (todo el historial) */
 function secDiasRR(){
-  const o={}; HIST.P.forEach(p=>p.g.forEach(x=>{ if(x.rr==null) return; const k=dayKey(new Date(x.at).getTime()); const r=o[k]||(o[k]={k,rr:0,n:0,w:0}); r.rr+=x.rr; r.n++; if(x.w) r.w++; }));
+  const o={}; HIST.P.forEach(p=>p.g.forEach(x=>{ if(x.rr==null) return; const k=dayKey(new Date(x.at).getTime()); const r=o[k]||(o[k]={k,rr:0,n:0,w:0,d:0}); r.rr+=x.rr; r.n++; if(x.w) r.w++; if(x.draw) r.d++; }));
   const L=Object.values(o).filter(r=>r.n>=2); if(L.length<4) return "";
   L.sort((a,b)=>b.rr-a.rr); const fm=k=>k.slice(8)+"/"+k.slice(5,7);
-  const li=r=>`<tr><td>${fm(r.k)}</td><td class="num">${r.n}</td><td class="num">${r.w}-${r.n-r.w}</td><td class="num ${r.rr>=0?"pos-t":"neg-t"}"><b>${sgn(r.rr)}</b></td></tr>`;
-  const th=`<thead><tr><th>Día</th><th class="num">Partidas</th><th class="num">V-D</th><th class="num">RR del grupo</th></tr></thead>`;
+  const li=r=>`<tr><td>${fm(r.k)}</td><td class="num">${r.n}</td><td class="num">${balanceShort(r.w,r.n-r.w-r.d,r.d)}</td><td class="num ${r.rr>=0?"pos-t":"neg-t"}"><b>${sgn(r.rr)}</b></td></tr>`;
+  const th=`<thead><tr><th>Día</th><th class="num">Partidas</th><th class="num">V-D-E</th><th class="num">RR del grupo</th></tr></thead>`;
   return sec("diasrr",6,"Días más rentables y más ruinosos",`<div class="two"><div class="panel"><div class="sub-h pad" style="padding-bottom:0;color:var(--win)">Mejores días</div><table class="wraph">${th}<tbody>${L.slice(0,4).map(li).join("")}</tbody></table></div><div class="panel"><div class="sub-h pad" style="padding-bottom:0;color:var(--loss)">Peores días</div><table class="wraph">${th}<tbody>${L.slice(-4).reverse().map(li).join("")}</tbody></table></div></div><p class="small0">RR sumado de todos los jugadores en cada día, contando solo partidas con dato de RR y días con al menos 2 partidas. Todo el historial.</p>`);
 }
 
@@ -1709,15 +1735,15 @@ function secRRTotal(){
 /* ===== v5: premios, informe de sesión, cara a cara, insignias, mapas, evolución RR, compartir, animaciones ===== */
 function pstat(ms){
   const n=ms.length; if(!n) return null;
-  const w=ms.filter(x=>x.w).length, rr=ms.filter(x=>x.rr!=null);
-  return {n,w,wr:pcs(w,n),kd:sum(ms,x=>x.k)/Math.max(sum(ms,x=>x.d),1),acs:mean(ms.map(x=>x.acs)),adr:mean(ms.map(x=>x.adr||0)),hs:mean(ms.map(x=>x.hs||0)),
+  const w=ms.filter(x=>x.w).length, e=ms.filter(isDraw).length, rr=ms.filter(x=>x.rr!=null);
+  return {n,w,d:e,l:n-w-e,wr:pcs(w,n),kd:sum(ms,x=>x.k)/Math.max(sum(ms,x=>x.d),1),acs:mean(ms.map(x=>x.acs)),adr:mean(ms.map(x=>x.adr||0)),hs:mean(ms.map(x=>x.hs||0)),
     rr:sum(rr,x=>x.rr),rrN:rr.length,fb:sum(ms,x=>x.fb||0),fd:sum(ms,x=>x.fd||0),cg:sum(ms,x=>x.cg||0),mk:sum(ms,x=>x.mk||0),ases:sum(ms,x=>x.ases||0),best:Math.max(...ms.map(x=>x.acs))};
 }
 function ultimaSesion(){
   const U=HIST.U.map(x=>({t:new Date(x.at).getTime(),x})).filter(o=>!isNaN(o.t)).sort((a,b)=>a.t-b.t);
   if(!U.length) return null;
   let i=U.length-1; while(i>0&&U[i].t-U[i-1].t<=3*36e5) i--;
-  const s=U.slice(i); return {t0:s[0].t,t1:s[s.length-1].t,n:s.length,w:s.filter(o=>o.x.w).length};
+  const s=U.slice(i); return {t0:s[0].t,t1:s[s.length-1].t,n:s.length,w:s.filter(o=>o.x.w).length,d:s.filter(o=>o.x.draw).length};
 }
 const enVentana=(t0,t1)=>HIST.P.map(p=>({p,ms:p.g.filter(x=>{const t=new Date(x.at).getTime();return t>=t0-1000&&t<=t1+1000})})).filter(r=>r.ms.length);
 
@@ -1755,15 +1781,15 @@ function secInforme(){
   const mvp=rows[0], low=rows.length>1?rows[rows.length-1]:null;
   const h=ms=>hhmm(ms), dia=new Date(S.t0).toLocaleDateString("es-ES",{timeZone:"Europe/Madrid",weekday:"long",day:"numeric",month:"long"});
   SES={S,rows,rrG,pc,dia,h0:h(S.t0),h1:h(S.t1)};
-  const body=rows.map(r=>`<tr><td>${pname(r.p)}</td><td class="num">${r.n}</td><td class="num">${r.w}-${r.n-r.w}</td><td class="num">${fmt2(r.kd)}</td><td class="num">${Math.round(r.acs)}</td><td class="num ${r.rr>=0?"pos-t":"neg-t"}"><b>${r.rrN?sgn(r.rr):"-"}</b></td></tr>`).join("");
-  const frase=`${S.n} partida${S.n>1?"s":""}, ${S.w} ganada${S.w!==1?"s":""} y ${S.n-S.w} perdida${S.n-S.w!==1?"s":""} (${pc}%). El grupo ${rrG>=0?"sube":"baja"} ${Math.abs(rrG)} RR en total.`;
-  return sec("informe",12,"Informe de la última sesión",`<div class="panel"><div class="pad" style="padding-bottom:6px"><b class="inf-t">${esc(dia)} · de ${SES.h0} a ${SES.h1}</b><p class="syn-p" style="padding:6px 0 0">${frase}${mvp?` MVP: <b>${esc(mvp.p.n)}</b> con ${Math.round(mvp.acs)} de ACS.`:""}${low&&low!==mvp?` El que menos brilló: <b>${esc(low.p.n)}</b> (${Math.round(low.acs)}).`:""}</p></div><div class="scroll"><table class="wraph"><thead><tr><th>Jugador</th><th class="num">Partidas</th><th class="num">V-D</th><th class="num">K/D</th><th class="num">ACS</th><th class="num">RR</th></tr></thead><tbody>${body}</tbody></table></div><div class="shr pad"><button class="shb pri" data-share="img">Descargar imagen para compartir</button><button class="shb" data-share="txt">Copiar resumen en texto</button><span class="shm" id="shm"></span></div></div>`);
+  const body=rows.map(r=>`<tr><td>${pname(r.p)}</td><td class="num">${r.n}</td><td class="num">${balanceShort(r.w,r.n-r.w-r.d,r.d)}</td><td class="num">${fmt2(r.kd)}</td><td class="num">${Math.round(r.acs)}</td><td class="num ${r.rr>=0?"pos-t":"neg-t"}"><b>${r.rrN?sgn(r.rr):"-"}</b></td></tr>`).join("");
+  const frase=`${S.n} partida${S.n>1?"s":""}, ${S.w} ganada${S.w!==1?"s":""}, ${S.n-S.w-S.d} perdida${S.n-S.w-S.d!==1?"s":""}${S.d?` y ${S.d} empatada${S.d!==1?"s":""}`:""} (${pc}% de victorias). El grupo ${rrG>=0?"sube":"baja"} ${Math.abs(rrG)} RR en total.`;
+  return sec("informe",12,"Informe de la última sesión",`<div class="panel"><div class="pad" style="padding-bottom:6px"><b class="inf-t">${esc(dia)} · de ${SES.h0} a ${SES.h1}</b><p class="syn-p" style="padding:6px 0 0">${frase}${mvp?` MVP: <b>${esc(mvp.p.n)}</b> con ${Math.round(mvp.acs)} de ACS.`:""}${low&&low!==mvp?` El que menos brilló: <b>${esc(low.p.n)}</b> (${Math.round(low.acs)}).`:""}</p></div><div class="scroll"><table class="wraph"><thead><tr><th>Jugador</th><th class="num">Partidas</th><th class="num">V-D-E</th><th class="num">K/D</th><th class="num">ACS</th><th class="num">RR</th></tr></thead><tbody>${body}</tbody></table></div><div class="shr pad"><button class="shb pri" data-share="img">Descargar imagen para compartir</button><button class="shb" data-share="txt">Copiar resumen en texto</button><span class="shm" id="shm"></span></div></div>`);
 }
 function sesionTexto(){
   if(!SES) return "";
   const {S,rows,rrG,pc,dia,h0,h1}=SES;
-  const l=rows.map(r=>`${r.p.n}: ${r.w}-${r.n-r.w}, ${fmt2(r.kd)} K/D, ${Math.round(r.acs)} ACS${r.rrN?", "+sgn(r.rr)+" RR":""}`).join("\n");
-  return `Vinicers · ${dia}, de ${h0} a ${h1}\n${S.n} partidas · ${S.w}V-${S.n-S.w}D (${pc}%) · RR del grupo ${sgn(rrG)}\n\n${l}`;
+  const l=rows.map(r=>`${r.p.n}: ${balanceShort(r.w,r.l,r.d)}, ${fmt2(r.kd)} K/D, ${Math.round(r.acs)} ACS${r.rrN?", "+sgn(r.rr)+" RR":""}`).join("\n");
+  return `Vinicers · ${dia}, de ${h0} a ${h1}\n${S.n} partidas · ${balance(S.w,S.n-S.w-S.d,S.d)} (${pc}%) · RR del grupo ${sgn(rrG)}\n\n${l}`;
 }
 function avisar(t){ const e=document.getElementById("shm"); if(e){ e.textContent=t; setTimeout(()=>{ if(e.textContent===t) e.textContent=""; },3500); } }
 async function sesionImagen(){
@@ -1777,7 +1803,7 @@ async function sesionImagen(){
   const gr=g.createLinearGradient(160,0,560,0); gr.addColorStop(0,"#7642ff"); gr.addColorStop(1,"#fe2b88");
   g.fillStyle=gr; g.font='700 110px "Barlow Condensed",Impact,"Arial Narrow",sans-serif'; g.textBaseline="alphabetic"; g.fillText("Vinicers",166,150);
   g.fillStyle="#cfd8dc"; g.font='500 34px "IBM Plex Sans",Arial,sans-serif'; g.fillText(`Sesión del ${dia} · ${h0}–${h1}`,66,236);
-  const kp=[[String(S.n),"partidas"],[`${S.w}-${S.n-S.w}`,`victorias (${pc}%)`],[sgn(rrG),"RR del grupo"]];
+  const kp=[[String(S.n),"partidas"],[balanceShort(S.w,S.n-S.w-S.d,S.d),`victorias (${pc}%)`],[sgn(rrG),"RR del grupo"]];
   kp.forEach((k,i)=>{ const x=66+i*316; g.fillStyle="rgba(255,255,255,.07)"; g.beginPath(); g.roundRect(x,280,290,150,22); g.fill();
     g.fillStyle=i===2?(rrG>=0?"#4cc27f":"#f06b6b"):"#fff"; g.font='700 72px "Barlow Condensed",Impact,sans-serif'; g.fillText(k[0],x+26,365);
     g.fillStyle="#9fb0b8"; g.font='500 26px "IBM Plex Sans",Arial,sans-serif'; g.fillText(k[1],x+26,408); });
@@ -1814,14 +1840,14 @@ function renderVS(){
   if(A===B){ box.innerHTML=`<p class="syn-p">Elige dos jugadores distintos.</p>`; return; }
   const a=pstat(A.g), b=pstat(B.g);
   const T=porPartida().filter(rs=>rs.some(r=>r.p===A)&&rs.some(r=>r.p===B));
-  const tw=T.filter(rs=>rs[0].w).length;
+  const tw=T.filter(rs=>rs[0].w).length, td=T.filter(rs=>rs[0].draw).length;
   const R=[["Partidas",x=>x.n,x=>x.n,1],["Victorias",x=>x.wr,x=>x.wr+"%",1],["K/D",x=>x.kd,x=>fmt2(x.kd),1],["ACS",x=>x.acs,x=>Math.round(x.acs),1],["ADR",x=>x.adr,x=>Math.round(x.adr),1],["Headshots",x=>x.hs,x=>Math.round(x.hs)+"%",1],
     ["Primeras bajas",x=>x.fb/x.n,x=>fmt2(x.fb/x.n)+" / partida",1],["Clutches",x=>x.cg,x=>x.cg,1],["RR neto",x=>x.rr,x=>x.rrN?sgn(x.rr):"-",0]];
   const rows=R.map(([l,f,fm,share])=>{ const va=f(a), vb=f(b), win=va===vb?0:va>vb?1:2;
     const tot=Math.max(va,0)+Math.max(vb,0), pa=share&&tot>0?100*Math.max(va,0)/tot:50;
     return `<div class="vsr"><span class="vsv ${win===1?"win":""}">${fm(a)}</span><div class="vsm"><small>${l}</small><div class="vsb"><i style="width:${pa.toFixed(1)}%"></i><u style="width:${(100-pa).toFixed(1)}%"></u></div></div><span class="vsv r ${win===2?"win":""}">${fm(b)}</span></div>`; }).join("");
   const fav=p=>{ const o={}; p.g.forEach(x=>{ const r=o[x.map]||(o[x.map]={m:x.map,n:0,w:0}); r.n++; if(x.w) r.w++; }); const L=Object.values(o).filter(r=>r.n>=3).sort((x,y)=>y.w/y.n-x.w/x.n||y.n-x.n); return L.length?`${esc(L[0].m)} (${pcs(L[0].w,L[0].n)}%)`:"-"; };
-  const juntos=T.length?`Han jugado <b>${T.length}</b> partida${T.length>1?"s":""} juntos: <b>${tw}-${T.length-tw}</b> (${pcs(tw,T.length)}% de victorias).`:"No hay partidas guardadas en las que hayan jugado juntos.";
+  const juntos=T.length?`Han jugado <b>${T.length}</b> partida${T.length>1?"s":""} juntos: <b>${balanceShort(tw,T.length-tw-td,td)}</b> (${pcs(tw,T.length)}% de victorias).`:"No hay partidas guardadas en las que hayan jugado juntos.";
   box.innerHTML=`<div class="vshead"><div>${av(A,56)}<b>${esc(A.n)}</b><small>${esc(A.rank)}</small></div><div class="vsx">VS</div><div>${av(B,56)}<b>${esc(B.n)}</b><small>${esc(B.rank)}</small></div></div>${rows}<p class="syn-p">${juntos}</p><p class="syn-p" style="padding-top:0">Mejor mapa: <b>${esc(A.n)}</b> ${fav(A)} · <b>${esc(B.n)}</b> ${fav(B)}.</p>`;
 }
 document.addEventListener("change",e=>{ const s=e.target.closest&&e.target.closest("select[data-vs]"); if(!s) return; if(s.dataset.vs==="a") vsA=+s.value; else vsB=+s.value; renderVS(); });
@@ -1848,9 +1874,9 @@ function secInsignias(){
 
 /* ---------- mejor y peor mapa ---------- */
 function secMapasRes(){
-  const o={}; UNI.forEach(x=>{ const r=o[x.map]||(o[x.map]={m:x.map,n:0,w:0}); r.n++; if(x.w) r.w++; });
+  const o={}; UNI.forEach(x=>{ const r=o[x.map]||(o[x.map]={m:x.map,n:0,w:0,d:0}); r.n++; if(x.w) r.w++; if(x.draw) r.d++; });
   const L=Object.values(o).filter(r=>r.n>=3).sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n); if(L.length<3) return "";
-  const li=r=>`<li><b>${esc(r.m)}</b>: ${r.w}-${r.n-r.w} (${pcs(r.w,r.n)}%)</li>`;
+  const li=r=>`<li><b>${esc(r.m)}</b>: ${balanceShort(r.w,r.n-r.w-r.d,r.d)} (${pcs(r.w,r.n)}%)</li>`;
   const k=Math.min(3,Math.floor(L.length/2));
   const rows=P.map(p=>{ const m={}; p.g.forEach(x=>{ const r=m[x.map]||(m[x.map]={m:x.map,n:0,w:0}); r.n++; if(x.w) r.w++; });
     const l=Object.values(m).filter(r=>r.n>=3).sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n); if(l.length<2) return "";
@@ -1875,18 +1901,7 @@ function secEvolRR(){
 }
 
 /* ---------- animaciones ---------- */
-function animar(){
-  if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  document.querySelectorAll(".kpi b").forEach(el=>{
-    if(el.closest("[hidden]")||el.children.length) return;
-    const t=el.dataset.v||el.textContent; el.dataset.v=t;
-    const m=/^(\D*)(\d+(?:,\d+)?)(\D*)$/.exec(t); if(!m) return;
-    const num=parseFloat(m[2].replace(",",".")), dec=m[2].includes(",")?m[2].split(",")[1].length:0, t0=performance.now();
-    const step=now=>{ const k=Math.min(1,(now-t0)/700), e=1-Math.pow(1-k,3), v=num*e;
-      el.textContent=m[1]+(dec?v.toFixed(dec).replace(".",","):Math.round(v))+m[3]; if(k<1) requestAnimationFrame(step); else el.textContent=t; };
-    requestAnimationFrame(step);
-  });
-}
+function animar(){ /* Sin conteo animado: las cifras exactas se muestran desde el primer frame. */ }
 window.addEventListener("hashchange",()=>setTimeout(animar,40));
 
 /* ===== v6: predicciones de subir o bajar de rango ===== */
@@ -1900,7 +1915,7 @@ function prediccionDe(p){
   const r10=g.slice(0,10), wr10=r10.filter(x=>x.w).length/10, wrAll=g.filter(x=>x.w).length/g.length;
   const sh=(w,n)=>(w*n+0.5*8)/(n+8);
   const pw=Math.min(.78,Math.max(.22,.55*sh(wr10,10)+.45*sh(wrAll,g.length)));
-  const gw=g.filter(x=>x.w&&x.rr!=null).slice(0,30).map(x=>x.rr), gl=g.filter(x=>!x.w&&x.rr!=null).slice(0,30).map(x=>x.rr);
+  const gw=g.filter(x=>x.w&&x.rr!=null).slice(0,30).map(x=>x.rr), gl=g.filter(x=>!x.w&&!x.draw&&x.rr!=null).slice(0,30).map(x=>x.rr);
   const wRR=gw.length>=3?mean(gw):18, lRR=gl.length>=3?mean(gl):-16;
   const exp=pw*wRR+(1-pw)*lRR, rr=p.rr, top=/Radiante|Inmortal/.test(p.rank)||rr==null;
   const N=5, up=top?null:binomAtLeast(N,pw,k=>rr+k*wRR+(N-k)*lRR>=100), down=top?null:binomAtLeast(N,pw,k=>rr+k*wRR+(N-k)*lRR<0);
@@ -1914,7 +1929,7 @@ function secPrediccion(){
   R.sort((a,b)=>b.exp-a.exp);
   const pct=x=>Math.round(100*x)+"%", bar=(x,c)=>`<div class="pb"><i style="width:${Math.max(2,Math.round(100*x))}%;background:${c}"></i></div>`;
   const body=R.map(r=>{
-    const pips=r.r10.slice().reverse().map(x=>`<span class="pip ${x.w?"w":"l"}">${x.w?"V":"D"}</span>`).join("");
+    const pips=r.r10.slice().reverse().map(x=>`<span class="pip ${resultCls(x)}">${x.draw?"E":x.w?"V":"D"}</span>`).join("");
     const cls=r.veredicto==="Subiendo"?"pos-t":r.veredicto==="Bajando"?"neg-t":"";
     return `<tr><td>${pname(r.p)}</td>
       <td style="white-space:nowrap">${rb(r.p.rank,20)} ${esc(r.p.rank)}${r.p.rr!=null?` <small class="nn">${r.p.rr} RR</small>`:""}</td>
@@ -1953,14 +1968,23 @@ function secCalc(){
   return sec("calculadora",12,"Calculadora: ¿cuántas partidas para subir?",`<div class="panel"><p class="small0 pad">Pon tú el % de victorias que crees que vais a tener. Con el RR medio que cada uno gana y pierde por partida, te digo cuántas partidas necesita para subir. Empieza con el % que sale de su forma actual.</p>
   <p class="pad" style="padding-top:0">Subir <select id="ckrangos"><option value="1">1 rango</option><option value="2">2 rangos</option><option value="3">3 rangos</option></select> · Mismo % para todos: <input id="cglobal" type="number" min="0" max="100" step="1" placeholder="%" style="width:64px"> <button class="chip" id="caplicar" type="button">Aplicar</button> <button class="chip" id="c100" type="button">100% victorias</button></p>
   <p class="pad" style="padding-top:0"><label style="cursor:pointer"><input id="cajuste" type="checkbox"> <b>Restar 25%</b> al RR de las victorias (cuando hay diferencia de rangos)</label></p>
+  <p class="calc-error" id="calc-error" role="alert" hidden></p>
   <div class="scroll"><table class="wraph" id="ctab"><thead><tr><th>Jugador</th><th>Rango y RR</th><th class="num">RR por victoria (ajustado)</th><th class="num">RR medio por derrota</th><th class="num">% victorias</th><th class="num">RR por partida</th><th class="num">Partidas para subir</th><th class="num">De ellas, victorias</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="small0 pad" style="padding-top:0">Cada rango son 100 RR. Si con ese % y ese ajuste pierde RR de media, no sube nunca. Es una media, en la realidad depende de cada partida.</p></div>`);
+}
+function calcError(msg){
+  const e=document.getElementById("calc-error"); if(!e) return;
+  e.textContent=msg||""; e.hidden=!msg;
 }
 function calcRefresh(){
   const tb=document.querySelector("#ctab tbody"); if(!tb) return;
   const k=+document.getElementById("ckrangos").value||1;
+  let invalid=false;
   tb.querySelectorAll("tr").forEach(tr=>{
-    const w=Math.min(100,Math.max(0,+tr.querySelector(".cwin").value||0))/100;
+    const input=tr.querySelector(".cwin"), raw=input.value.trim(), pct=Number(raw), ok=raw!==""&&isFinite(pct)&&pct>=0&&pct<=100;
+    input.setAttribute("aria-invalid",String(!ok));
+    if(!ok){ invalid=true; tr.querySelector(".cexp").textContent="—"; tr.querySelector(".cn").textContent="—"; tr.querySelector(".cwins").textContent="—"; return; }
+    const w=pct/100;
     const adj=document.getElementById("cajuste").checked?0.75:1;
     tr.querySelector(".cgan").innerHTML=`<span class="pos-t">+${Math.round(+tr.dataset.w*adj)}</span>`;
     const c=calcPartidas(w,+tr.dataset.w*adj,+tr.dataset.l,+tr.dataset.rr,k);
@@ -1968,10 +1992,18 @@ function calcRefresh(){
     tr.querySelector(".cn").innerHTML=c.n==null?`<small class="nn">No sube</small>`:`<b>${c.n}</b>`;
     tr.querySelector(".cwins").textContent=c.n==null?"-":Math.round(c.n*w);
   });
+  calcError(invalid?"El % de victorias debe estar entre 0 y 100. Corrige el valor marcado para volver a calcular.":"");
 }
 document.addEventListener("input",e=>{ if(e.target.closest&&(e.target.closest("#ctab")||e.target.id==="ckrangos"||e.target.id==="cajuste")) calcRefresh(); });
 document.addEventListener("change",e=>{ if(e.target.id==="ckrangos"||e.target.id==="cajuste") calcRefresh(); });
-document.addEventListener("click",e=>{  if(e.target.id==="c100"){ document.querySelectorAll("#ctab .cwin").forEach(i=>i.value=100); document.getElementById("cglobal").value=100; calcRefresh(); } if(e.target.id==="caplicar"){ const v=document.getElementById("cglobal").value; if(v!=="") document.querySelectorAll("#ctab .cwin").forEach(i=>i.value=v); calcRefresh(); } });
+document.addEventListener("click",e=>{
+  if(e.target.id==="c100"){ document.querySelectorAll("#ctab .cwin").forEach(i=>i.value=100); const g=document.getElementById("cglobal"); g.value=100; g.removeAttribute("aria-invalid"); calcRefresh(); }
+  if(e.target.id==="caplicar"){
+    const g=document.getElementById("cglobal"), v=g.value.trim(), pct=Number(v);
+    if(v===""||!isFinite(pct)||pct<0||pct>100){ g.setAttribute("aria-invalid","true"); calcError("El % de victorias debe estar entre 0 y 100. No se ha aplicado ningún cambio."); return; }
+    g.removeAttribute("aria-invalid"); document.querySelectorAll("#ctab .cwin").forEach(i=>i.value=v); calcRefresh();
+  }
+});
 
 /* ===== v13: rangos y RR al principio ===== */
 const TIERORD=["Hierro","Bronce","Plata","Oro","Platino","Diamante","Ascendente","Inmortal","Radiante"];
@@ -1981,22 +2013,22 @@ function secRangos(){
   const S={}; P.forEach(p=>{ S[p.n]=p; });
   const cards=R.map((p,i)=>{
     const rr=p.rr==null?null:p.rr, top=/Inmortal|Radiante/.test(p.rank), w=rr==null?0:Math.min(100,Math.max(0,rr)), q=S[p.n], has=q&&q.s&&q.s.n;
-    const st=(l,v)=>`<div class="rk-s"><small>${l}</small><b>${v}</b></div>`;
+    const st=(l,v,cls="")=>`<div class="rk-s"><small>${l}</small><b${cls?` class="${cls}"`:""}>${v}</b></div>`;
     const net=has?q.net:null;
     const ex=(()=>{ if(!has) return null; let k=0,kn=0,fk=0,fd=0,mk=0,dd=0,dn=0; const ag={}; q.g.forEach(x=>{ ag[x.ag]=(ag[x.ag]||0)+1; const e=x.sb&&x.sb.find(s=>s.nombre===q.n); if(e&&e.kast!=null){ k+=e.kast; kn++; fk+=e.fk||0; fd+=e.fd||0; mk+=e.mk||0; dd+=e.dd||0; dn++; } }); const top=Object.keys(ag).sort((a,b)=>ag[b]-ag[a])[0]; return {kast:kn?Math.round(k/kn):null, fk,fd,mk,dd:dn?Math.round(dd/dn):null,top,topn:top?ag[top]:0,kn}; })();
-    const pips=has?`<div class="pipsx">${q.g.slice(0,12).map(x=>{ const ic=ICON.agents&&ICON.agents[x.ag]; return `<span class="pg ${x.w?"w":"l"}" title="${esc(x.map||"")} · ${esc(x.ag||"")} · ${x.k}/${x.d}/${x.a}">${ic&&ic.face?`<img src="${ic.face}" alt="" loading="lazy">`:""}<b>${x.w?"V":"D"}</b><small>${esc(x.map||"")}</small>${(()=>{ try{ const s=new Date(x.at||x.date).toLocaleString("es-ES",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Europe/Madrid"}).replace(",","").split(" "); return `<small class="pgd">${s[0]||""}</small><small class="pgd">${s[1]||""}</small>`; }catch(e){ return ""; } })()}</span>`; }).join("")}</div>`:`<div class="pipsx"></div>`;
+    const pips=has?`<div class="pipsx">${q.g.slice(0,12).map(x=>{ const ic=ICON.agents&&ICON.agents[x.ag]; return `<span class="pg ${resultCls(x)}" title="${esc(x.map||"")} · ${esc(x.ag||"")} · ${x.k}/${x.d}/${x.a}">${ic&&ic.face?`<img src="${ic.face}" alt="" loading="lazy">`:""}<b>${x.draw?"E":x.w?"V":"D"}</b><small>${esc(x.map||"")}</small>${(()=>{ try{ const s=new Date(x.at||x.date).toLocaleString("es-ES",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Europe/Madrid"}).replace(",","").split(" "); return `<small class="pgd">${s[0]||""}</small><small class="pgd">${s[1]||""}</small>`; }catch(e){ return ""; } })()}</span>`; }).join("")}</div>`:`<div class="pipsx"></div>`;
     const spark=(()=>{ if(!has) return `<div class="rk-spark"></div>`; const a=q.g.slice().reverse(); let c=0; const v=[0]; a.forEach(x=>{ c+=(+x.rr||0); v.push(c); }); if(v.length<3) return `<div class="rk-spark"></div>`; const mn=Math.min(...v), mx=Math.max(...v), W=240, H=44, rg=(mx-mn)||1; const pt=v.map((y,i)=>[(i/(v.length-1)*W).toFixed(1),(H-4-(y-mn)/rg*(H-8)).toFixed(1)]); const line=pt.map(p=>p.join(",")).join(" "); const up=v[v.length-1]>=0; const col=up?"#3ddc97":"#ff5c6c"; return `<div class="rk-spark" title="RR acumulado del periodo"><small>RR del periodo</small><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polygon points="0,${H} ${line} ${W},${H}" fill="${col}" fill-opacity=".14"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/></svg><b style="color:${col}">${up?"+":""}${v[v.length-1]} RR</b></div>`; })();
-    return `<div class="panel rk-card"><div class="rk-top"><span class="rk-pos">${i+1}</span>${rb(p.rank,52)}<div class="rk-n"><button type="button" class="rk-who" data-n="${esc(p.n)}" title="Ver sus partidas" aria-expanded="false">${pname(p)}</button><small>${esc(p.rank)}${p.peak&&p.peak!==p.rank?` · Peak ${esc(p.peak)}`:""}</small><span class="rk-chev" aria-hidden="true"></span></div></div>
+    return `<div class="panel rk-card"><div class="rk-top"><span class="rk-pos">${i+1}</span>${rb(p.rank,52)}<div class="rk-n"><button type="button" class="rk-who" data-n="${esc(p.n)}" title="Ver sus partidas" aria-expanded="false">${pname(p)}</button><small>${esc(p.rank)}${p.peak?` · Peak ${esc(p.peak)}`:""}</small><span class="rk-chev" aria-hidden="true"></span></div></div>
     <div class="rk-rrl"><b>${rr==null?"–":rr+" RR"}</b><span class="${net>0?"pos-t":net<0?"neg-t":""}">${has?sgn(net)+" RR en el periodo":"sin partidas en el periodo"}</span></div>
     <div class="rk-bar"><i style="width:${top?100:w}%"></i></div>
-    <div class="rk-grid">${st("Partidas",has?q.s.n:"–")}${st("Victorias",has?q.s.wr+"%":"–")}${st("K/D",has?fmt2(q.kd):"–")}${st("ACS",has?q.acs:"–")}${st("ADR",has?q.adr:"–")}${st("HS",has?q.hs+"%":"–")}${st("KAST",ex&&ex.kast!=null?ex.kast+"%":"–")}${st("FK / FD",ex&&ex.kn?ex.fk+" / "+ex.fd:"–")}${st("Multikills",ex&&ex.kn?ex.mk:"–")}${st("DDΔ",ex&&ex.dd!=null?sgn(ex.dd):"–")}${st("Agente top",ex&&ex.top?esc(ex.top):"–")}${st("RR neto",has&&q.net!=null?sgn(q.net):"–")}</div>${spark}${pips}</div>`; }).join("");
+    <div class="rk-grid">${st("Partidas",has?q.s.n:"–")}${st("Victorias",has?q.s.wr+"%":"–")}${st("K/D",has?fmt2(q.kd):"–")}${st("ACS",has?q.acs:"–")}${st("ADR",has?q.adr:"–")}${st("HS",has?q.hs+"%":"–")}${st("KAST",ex&&ex.kast!=null?ex.kast+"%":"–")}${st("FK / FD",ex&&ex.kn?ex.fk+" / "+ex.fd:"–")}${st("Multikills (2+)",ex&&ex.kn?ex.mk:"–")}${st("DDΔ",ex&&ex.dd!=null?sgn(ex.dd):"–")}${st("Agente top",ex&&ex.top?esc(ex.top):"–")}${st("RR neto",has&&q.net!=null?sgn(q.net):"–",has&&q.net>0?"pos-t":has&&q.net<0?"neg-t":"")}</div>${spark}${pips}</div>`; }).join("");
   return sec("rangos",12,"Rangos y RR",`<div class="rk-cards">${cards}</div><p class="small0 pad">La barra es el RR que lleva en su rango actual (100 RR para subir). Las cifras son del periodo elegido arriba (por defecto, el Acto VI).</p>`);
 }
 
 const TABS=[
   ["resumen","Resumen",["rangos","kpi","mvp","informe","rendimiento","podio","rrtotal","rr","feed"]],
   ["jugadores","Jugadores",["detalle","tarjetas","vs","insignias","rachas","actividad","agentes","carry","regularidad","records","comparativa","resumenes"]],
-  ["equipo","Equipo",["sinergia","grupos","premios","alineaciones","talisman","marcadores","matrizmapas","mapasres","mapas","datos"]],
+  ["equipo","Equipo",["equipo","sinergia","grupos","premios","alineaciones","talisman","marcadores","matrizmapas","mapasres","mapas","datos"]],
   ["habitos","Hábitos",["horario","calendario","sesiones","diasrr","semanas","evolrr"]],
   ["combate","Combate",["clutch","eco","armas","lados"]],
   ["pred","Predicción",["prediccion","calculadora"]]
@@ -2007,6 +2039,19 @@ function aplicarTab(){
   TABS.forEach(([k,,ids])=>ids.forEach(id=>{ const el=document.getElementById(id); if(!el) return; const box=el.closest("#app>*")||el; box.dataset.tab=k; box.hidden=!(t==="todo"||t===k); }));
   document.querySelectorAll("#nav [data-tabbtn]").forEach(a=>a.classList.toggle("on",a.dataset.tabbtn===t));
 }
+const SCOPE_BY_ID={
+  rangos:"Rango actual · cifras del periodo",equipo:"Últimas 30 por jugador · periodo elegido",
+  mvp:"Última sesión · últimos 7 días",informe:"Última sesión guardada",prediccion:"Forma reciente · historial",calculadora:"Forma actual · historial",
+  calendario:"Todo el historial",semanas:"Todo el historial",sesiones:"Sesiones del periodo · gráfico histórico",diasrr:"Todo el historial",evolrr:"Todo el historial",
+  insignias:"Todo el historial",actividad:"Todo el historial"
+};
+function annotateScopes(){
+  const period=(FLTR&&FLTR.label)||"Periodo elegido";
+  document.querySelectorAll("#app .sec[id]").forEach(el=>{
+    const h=el.querySelector(":scope > h2"); if(!h||h.querySelector(".scope-tag")) return;
+    const tag=document.createElement("span"); tag.className="scope-tag"; tag.textContent=SCOPE_BY_ID[el.id]||period; h.appendChild(tag);
+  });
+}
 function montarTabs(){
   const n=document.getElementById("nav"); if(!n) return;
   n.innerHTML=TABS.map(([k,l])=>`<a href="#t=${k}" data-tabbtn="${k}">${l}</a>`).join("")+`<a href="#t=todo" data-tabbtn="todo">Todo</a>`;
@@ -2014,9 +2059,19 @@ function montarTabs(){
 }
 window.addEventListener("hashchange",()=>{ aplicarTab(); window.scrollTo({top:0}); });
 
-function showEmpty(msg){
-  document.getElementById("meta").textContent="";
-  document.getElementById("app").innerHTML=`<div class="panel empty"><b>Todavía no hay datos.</b><br>${esc(msg||"")}<br>Ejecuta el workflow "Actualizar datos" desde la pestaña Actions del repositorio y recarga esta página.</div>`;
+function emptyActions(){
+  const hash=location.hash||"";
+  return `<div class="empty-actions"><a href="${location.pathname}${hash}">Ver Acto VI</a><a href="${location.pathname}?todo=1${hash}">Ver todo el historial</a></div>`;
+}
+function showEmpty(msg,title){
+  montarTabs();
+  document.getElementById("app").innerHTML=`<section class="sec s12"><div class="panel empty"><b>${esc(title||"Sin partidas en este periodo.")}</b><br>${esc(msg||"Prueba con otro rango de fechas.")}${emptyActions()}</div></section>`;
+}
+function staleText(){
+  const last=HIST.U.reduce((m,x)=>Math.max(m,Date.parse(x.at)||0),0);
+  if(!last) return "";
+  const days=Math.round((Date.parse(dayKey(Date.now()))-Date.parse(dayKey(last)))/864e5);
+  return days>=2?` · sin partidas desde hace ${days} días`:"";
 }
 function init(j){
   const arr=Array.isArray(j)?j:(j.jugadores||[]); META=Array.isArray(j)?{}:j;
@@ -2025,19 +2080,32 @@ function init(j){
   arr.forEach(d=>{d.partidas=(d.partidas||[]).filter(m=>{const t=Date.parse(m.inicio||m.fecha);return t>=FLT.d&&t<=FLT.h})});
   ERRS=arr.filter(d=>!(d.partidas&&d.partidas.length)).map(d=>d.id||d.nombre);
   P=arr.filter(d=>d.rango&&d.partidas&&d.partidas.length).map(prep);
-  if(!P.length){ if(!location.search){ document.getElementById("meta").textContent="Acto VI · todavía sin partidas"; document.getElementById("app").innerHTML='<div class="panel empty s12"><b>Todavía no hay partidas del Acto VI.</b><br>El Acto VI empezó el 14/10/2026 a las 05:00. En cuanto juguéis la primera partida aparecerá aquí.<br>Mientras tanto, con los botones de arriba puedes ver el «Acto V», la «Última semana» o «Todo».</div>'; return; } return showEmpty("No hay partidas en ese rango de fechas. Prueba a ampliarlo o pulsa «Todo»."); }
+  if(!P.length){
+    document.getElementById("meta").textContent=`${FLTR.label} · sin partidas en este periodo${staleText()}`;
+    return showEmpty("No hay partidas guardadas en el rango elegido. Puedes volver al Acto VI o ver todo el historial.");
+  }
   ALL=P.flatMap(p=>p.g.map(x=>Object.assign({p},x)));
   const f=META.actualizado?new Date(META.actualizado).toLocaleString("es-ES",{dateStyle:"long",timeStyle:"short"}):"";
-  document.getElementById("meta").textContent=`${P.length} jugadores · ${FLT.txt}`+(f?` · actualizado el ${f}`:"");
+  document.getElementById("meta").textContent=`${P.length} jugador${P.length===1?"":"es"} · ${FLT.txt}`+(f?` · actualizado el ${f}`:"")+staleText();
   UNI=uniq();
   const parts=[secRangos(),secKPI(),secEquipo(),secPremios(),secInforme(),secPrediccion(),secCalc(),secRend(),secPodium(),secRRTotal(),secRRAll(),secFeed(),`<section class="sec s12" id="detalle"><h2>Detalle por jugador</h2><div class="panel detail" id="detail"></div></section>`,secCards(),secVS(),secInsignias(),secRachas(),secActividad(),secAgentes(),secCarry(),secRegularidad(),secRecords(),secSummary(),secPlayers(),secSyn(),`<div id="groups" class="s12">${secGroups()}</div>`,secAlineaciones(),secTalisman(),secMarcadores(),secMapasRes(),secAwards(),secMatrizMapas(),secMapsAgents(),secInsights(),secHorario(),`<div class="stack s7">${secCalendario()}${secSemanas()}</div>`,secSesiones(),secDiasRR(),secEvolRR(),secClutch(),secEco(),secArmas(),secLados()];
   document.getElementById("app").innerHTML=parts.join("")+(ERRS.length?`<p class="foot s12">Sin datos de partidas para: ${esc(ERRS.join(", "))}.</p>`:"");
-  montarTabs();
+  montarTabs(); annotateScopes();
   renderSummary(); renderDetail(); renderVS(); calcRefresh(); animar();
 }
 
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("tr.exp")){e.preventDefault();toggleMatch(e.target)} if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".mi.has")){e.preventDefault();e.target.click()} });
 document.addEventListener("click",e=>{
+  const more=e.target.closest("[data-more-matches]");
+  if(more){
+    const i=+more.dataset.p, q=P[i], from=+more.dataset.shown||0, to=Math.min(q.g.length,from+20);
+    const box=more.closest(".rk-mat"), tbody=box.querySelector("tbody");
+    tbody.insertAdjacentHTML("beforeend",q.g.slice(from,to).map((x,off)=>miRow(x,from+off,i,q)).join(""));
+    more.dataset.shown=to;
+    const label=more.parentElement.querySelector("span"); if(label) label.textContent=`Mostrando ${to} de ${q.g.length} partidas`;
+    if(to>=q.g.length) more.remove();
+    return;
+  }
   const mi=e.target.closest(".mi");
   if(mi){ const nx=mi.nextElementSibling; if(nx&&nx.classList.contains("md")){ nx.remove(); mi.classList.remove("open"); const g=mi.querySelector(".mi-g"); if(g) g.textContent="▸"; return; } if(!mi.classList.contains("has")) return; const x=P[+mi.dataset.p].g[+mi.dataset.mi]; if(!x||!x.sb) return; let d; if(mi.tagName==="TR"){ d=document.createElement("tr"); d.className="md"; d.innerHTML='<td colspan="'+mi.children.length+'">'+scoreboard(x)+"</td>"; } else { d=document.createElement("div"); d.className="md"; d.innerHTML=scoreboard(x); } mi.after(d); mi.classList.add("open"); const g=mi.querySelector(".mi-g"); if(g) g.textContent="▾"; return; }
   const mr=e.target.closest("tr.exp"); if(mr){toggleMatch(mr);return}
@@ -2046,7 +2114,8 @@ document.addEventListener("click",e=>{
     if(m){ m.remove(); rw.setAttribute("aria-expanded","false"); return; }
     const i=P.findIndex(q=>q.n===rw.dataset.n), q=P[i];
     m=document.createElement("div"); m.className="rk-mat";
-    m.innerHTML=!q||!q.g.length?'<p class="small0 pad">Sin partidas en el periodo elegido.</p>':'<div class="sbt2"><table class="sx sx-l"><thead><tr class="sx-h n"><th class="sx-t">Partida</th><th>Resultado</th><th class="sx-i">Rango</th><th class="num">TRS</th><th class="num">ACS</th><th class="num">K</th><th class="num">D</th><th class="num">A</th><th class="num">+/-</th><th class="num">K/D</th><th class="num">DDΔ</th><th class="num">ADR</th><th class="num">HS%</th><th class="num">KAST</th><th class="num">FK</th><th class="num">FD</th><th class="num">MK</th><th class="num">RR</th><th></th></tr></thead><tbody>'+q.g.map((x,mi)=>miRow(x,mi,i,q)).join("")+'</tbody></table></div>';
+    const shown=Math.min(20,q?q.g.length:0);
+    m.innerHTML=!q||!q.g.length?'<p class="small0 pad">Sin partidas en el periodo elegido.</p>':'<div class="sbt2"><table class="sx sx-l"><thead><tr class="sx-h n"><th class="sx-t">Partida</th><th>Resultado</th><th class="sx-i">Rango</th><th class="num">TRS</th><th class="num">ACS</th><th class="num">K</th><th class="num">D</th><th class="num">A</th><th class="num">+/-</th><th class="num">K/D</th><th class="num">DDΔ</th><th class="num">ADR</th><th class="num">HS%</th><th class="num">KAST</th><th class="num">FK</th><th class="num">FD</th><th class="num">MK</th><th class="num">RR</th><th></th></tr></thead><tbody>'+q.g.slice(0,shown).map((x,mi)=>miRow(x,mi,i,q)).join("")+'</tbody></table></div>'+(q.g.length>shown?`<div class="more-matches"><span>Mostrando ${shown} de ${q.g.length} partidas</span><button type="button" data-more-matches data-p="${i}" data-shown="${shown}">Mostrar más</button></div>`:"");
     card.appendChild(m); rw.setAttribute("aria-expanded","true"); return; }
   const who=e.target.closest(".who,.who2");
   if(who){sel=+who.dataset.i;renderSummary();renderDetail();if(who.classList.contains("who"))document.getElementById("detail").scrollIntoView({behavior:"smooth",block:"start"});return}
@@ -2090,7 +2159,7 @@ function cargarIconos(){
     pop.src="fotos/grande/"+a.dataset.s+".jpg"; pop.style.display="block"; place();
   });
 })();
-Promise.all([fetch("data.json?v="+Date.now()).then(r=>{if(!r.ok) throw new Error("data.json: HTTP "+r.status); return r.json()}),cargarIconos(),fetch("equipo.json?v="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)]).then(x=>{EQ=x[2];return x[0]}).then(init).catch(err=>showEmpty(String(err.message||err)));
+Promise.all([fetch("data.json?v="+Date.now()).then(r=>{if(!r.ok) throw new Error("data.json: HTTP "+r.status); return r.json()}),cargarIconos(),fetch("equipo.json?v="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)]).then(x=>{EQ=x[2];return x[0]}).then(init).catch(()=>{document.getElementById("meta").textContent="No se pudieron cargar los datos";showEmpty("Vuelve a intentarlo en unos segundos o entra en el Acto VI.","No se pudieron cargar los datos.");});
 </script>
 </body>
 </html>
